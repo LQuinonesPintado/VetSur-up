@@ -1,0 +1,64 @@
+@{
+    var ruta = Context.Request.Path.Value ?? "/";
+    var historias = Context.Request.Query["historias"] == "true" || ruta.StartsWith("/historias");
+    var perfiles = User.IsInRole("Administrador");
+    var nombre = User.Identity?.Name ?? "VetSur";
+    var iniciales = string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpper(x[0])));
+    string Estilo(string path, bool aplica = true) => aplica && (path == "/" ? ruta == "/" : ruta.StartsWith(path)) ? "nav-item current" : "nav-item";
+    var rol = perfiles ? "Administración" : (User.IsInRole("Veterinario") ? "Veterinario" : "Recepción");
+}
+<!doctype html>
+<html lang="es-PE">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@ViewData["Title"] · VetSur</title>
+    <link rel="stylesheet" href="/assets/app.css" />
+    <script src="/assets/app.js" defer></script>
+</head>
+<body class="app-shell">
+    <a class="skip" href="#contenido">Saltar al contenido</a>
+    <aside class="sidebar" id="menu-lateral">
+        <a class="brand" href="/" aria-label="VetSur, inicio">
+            <span class="brand-mark" aria-hidden="true"><span class="paw"></span></span>
+            <span><strong>VetSur</strong><small>Clínica veterinaria</small></span>
+        </a>
+        <div class="nav-label">Clínica</div>
+        <nav class="navigation" aria-label="Menú principal">
+            <a href="/" class="@Estilo("/")"><i class="ico dashboard"></i>Inicio / Panel</a>
+            <a href="/propietarios" class="@Estilo("/propietarios")"><i class="ico people"></i>Propietarios</a>
+            <a href="/pacientes" class="@Estilo("/pacientes", !historias)"><i class="ico heart"></i>Pacientes</a>
+            <a href="/agenda" class="@Estilo("/agenda")"><i class="ico calendar"></i>Agenda de citas</a>
+            <a href="/pacientes?historias=true" class="@(historias ? "nav-item current" : "nav-item")"><i class="ico clipboard"></i>Historias clínicas</a>
+            <a href="/vacunas" class="@Estilo("/vacunas")"><i class="ico shield"></i>Vacunaciones</a>
+            @if (perfiles)
+            {
+                <div class="nav-label">Administración</div>
+                <a href="/reportes" class="@Estilo("/reportes")"><i class="ico graph"></i>Reportes</a>
+                <a href="/usuarios" class="@Estilo("/usuarios")"><i class="ico person"></i>Usuarios</a>
+            }
+        </nav>
+        <div class="sidebar-foot"><span class="online-dot"></span><div><strong>VetSur Lima Sur</strong><small>Servidor local</small></div></div>
+    </aside>
+    <div class="workspace">
+        <header class="topbar">
+            <div class="topbar-start">
+                <button type="button" class="icon-button menu-toggle" data-menu aria-controls="menu-lateral" aria-expanded="false" aria-label="Abrir menú"><i class="ico menu"></i></button>
+                <span class="location"><i class="ico pin"></i> Lima Sur <span>· UTC−5</span></span>
+            </div>
+            <div class="account">
+                <span class="avatar">@iniciales</span>
+                <span class="account-text"><strong>@nombre</strong><small>@rol</small></span>
+                <form asp-controller="Acceso" asp-action="Salir" method="post">
+                    <button class="icon-button" type="submit" title="Cerrar sesión" aria-label="Cerrar sesión"><i class="ico exit"></i></button>
+                </form>
+            </div>
+        </header>
+        <main id="contenido" class="content">
+            @if (TempData["Ok"] is string ok) { <div class="notice good" role="status"><i class="ico check"></i>@ok</div> }
+            @if (TempData["Error"] is string error) { <div class="notice danger" role="alert"><i class="ico warning"></i>@error</div> }
+            @RenderBody()
+        </main>
+    </div>
+</body>
+</html>

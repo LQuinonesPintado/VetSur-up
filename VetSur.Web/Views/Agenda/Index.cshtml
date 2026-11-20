@@ -1,0 +1,87 @@
+@model AgendaDia
+@{
+    ViewData["Title"] = "Agenda de citas";
+    var c = Model.Seleccion;
+    var ahora = (DateTime)ViewBag.Ahora;
+    var hoy = DateOnly.FromDateTime(ahora);
+    var recepcion = !User.IsInRole("Veterinario");
+    var disponible = c is not null && Reglas.CitaAbierta(c.Estado);
+    var fechaIso = Model.Fecha.ToString("yyyy-MM-dd");
+    var filtro = Model.Veterinario is int vet ? Model.Veterinarios.FirstOrDefault(x => x.Id == vet)?.Nombre : c?.Veterinario.Nombre;
+}
+<section class="page-head">
+    <div><h1>Agenda de citas</h1><p>Consulta los turnos por día, veterinario y estado.</p></div>
+    @if (recepcion) { <a class="button primary" asp-action="Formulario" asp-route-fecha="@fechaIso" asp-route-veterinario="@Model.Veterinario"><i class="ico plus"></i> Programar nueva cita</a> }
+</section>
+<section class="card agenda-tools" aria-label="Fecha y filtros de la agenda">
+    <form method="get" action="/agenda">
+        <div class="calendar-controls">
+            <div class="date-group">
+                @if(Model.Fecha > DateOnly.MinValue) { <a class="icon-button" aria-label="Día anterior" asp-action="Index" asp-route-fecha="@Model.Fecha.AddDays(-1).ToString("yyyy-MM-dd")" asp-route-veterinario="@Model.Veterinario" asp-route-estado="@Model.Estado"><i class="ico chevron-left"></i></a> }
+                <a class="button light" href="/agenda">Hoy</a>
+                @if(Model.Fecha < DateOnly.MaxValue) { <a class="icon-button" aria-label="Día siguiente" asp-action="Index" asp-route-fecha="@Model.Fecha.AddDays(1).ToString("yyyy-MM-dd")" asp-route-veterinario="@Model.Veterinario" asp-route-estado="@Model.Estado"><i class="ico chevron-right"></i></a> }
+            </div>
+            <label class="date-control"><span>Fecha</span><input aria-label="Fecha" type="date" name="fecha" value="@fechaIso" required /></label>
+            <label><span>Veterinario</span><select name="veterinario"><option value="">Todos</option>@foreach(var v in Model.Veterinarios){<option value="@v.Id" selected="@(Model.Veterinario == v.Id)">@v.Nombre</option>}</select></label>
+            <label><span>Estado</span><select name="estado"><option value="">Todos</option>@foreach(var e in Enum.GetValues<EstadoCita>()){<option value="@e" selected="@(Model.Estado == e)">@e</option>}</select></label>
+            <button class="button secondary" type="submit"><i class="ico filter"></i> Filtrar</button>
+        </div>
+    </form>
+</section>
+<div class="split agenda-grid">
+    <section class="card">
+        <header class="card-head tint"><div><h2><i class="ico clock"></i> Cronograma de atención</h2><p>@Model.Fecha.ToString("dddd, d 'de' MMMM") · 08:00 a @Reglas.HoraCierre(Model.Fecha).ToString("HH:mm")</p></div><span class="pill info">@Model.Citas.Count turnos</span></header>
+        @if (Model.Citas.Count == 0) { <div class="empty">No hay turnos con estos filtros.</div> }
+        else
+        {
+            <div class="table-scroll"><table class="appointment-table">
+                <thead><tr><th>Hora</th><th>Paciente / especie</th><th>Propietario</th><th>Motivo / veterinario</th><th>Estado</th></tr></thead>
+                <tbody>
+                @foreach (var turno in Model.Citas)
+                {
+                    <tr class="@(c?.Id == turno.Id ? "selected-row" : null)">
+                        <td class="time">@turno.FechaHora.ToString("HH:mm")<span class="cell-note">30 min</span></td>
+                        <td><a asp-action="Index" asp-route-fecha="@fechaIso" asp-route-veterinario="@Model.Veterinario" asp-route-estado="@Model.Estado" asp-route-seleccion="@turno.Id"><strong>@turno.Paciente.Nombre <i class="ico chevron-right"></i></strong></a><span class="cell-note">@turno.Paciente.Especie.Nombre · @turno.Paciente.CodigoHistoria</span></td>
+                        <td>@turno.Paciente.Propietario.Nombre<span class="cell-note">@turno.Paciente.Propietario.Celular</span></td>
+                        <td>@turno.Motivo<span class="cell-note">@turno.Veterinario.Nombre</span></td>
+                        <td><span class="pill @turno.Estado.ToString().ToLowerInvariant()">@turno.Estado</span></td>
+                    </tr>
+                }
+                </tbody></table></div>
+        }
+        @if (recepcion) { <div class="card-foot"><a class="text-link" asp-action="Formulario" asp-route-fecha="@fechaIso" asp-route-veterinario="@Model.Veterinario"><i class="ico plus"></i> Agendar turno</a></div> }
+    </section>
+    <div class="stack">
+        @if (c is not null)
+        {
+            <section class="card inset">
+                <div class="inline patient-mini"><span class="brand-mark small" aria-hidden="true"><span class="paw"></span></span><div><h2>@c.Paciente.Nombre</h2><span class="muted">@c.Paciente.CodigoHistoria</span></div><span class="pill @c.Estado.ToString().ToLowerInvariant()">@c.Estado</span></div>
+                <dl class="detail tint"><div><dt>Horario</dt><dd>@c.FechaHora.ToString("HH:mm") – @c.FechaHora.AddMinutes(30).ToString("HH:mm")</dd></div><div><dt>Veterinario</dt><dd>@c.Veterinario.Nombre</dd></div><div class="wide"><dt>Motivo de la cita</dt><dd>@c.Motivo</dd></div></dl>
+                <dl class="detail"><div><dt>Propietario</dt><dd>@c.Paciente.Propietario.Nombre</dd></div><div><dt>Celular</dt><dd>@c.Paciente.Propietario.Celular</dd></div></dl>
+                @if (c.CitaAnteriorId.HasValue) { <p class="muted small-text">Este turno procede de una reprogramación.</p> }
+                @if (Model.Riesgo is double riesgo) { <p class="muted small-text">Probabilidad estimada de inasistencia: @riesgo.ToString("P0").</p> }
+                <div class="actions left">
+                    <a class="button secondary" asp-controller="Historia" asp-action="Index" asp-route-id="@c.PacienteId"><i class="ico clipboard"></i> Ver historia</a>
+                    @if (!recepcion && disponible && c.VeterinarioId == User.UsuarioId() && Model.Fecha <= hoy && c.Paciente.Estado != EstadoPaciente.Fallecido)
+                    { <a class="button primary" asp-controller="Historia" asp-action="Atencion" asp-route-id="@c.PacienteId" asp-route-cita="@c.Id">Atender</a> }
+                    @if (recepcion && disponible && c.FechaHora > ahora)
+                    { <a class="button primary" asp-action="Reprogramar" asp-route-id="@c.Id">Reprogramar</a> }
+                </div>
+                @if (recepcion && disponible)
+                {
+                    <form asp-action="Estado" asp-route-id="@c.Id" method="post" class="actions left state-actions">
+                        @if (c.Estado == EstadoCita.Programada && c.FechaHora > ahora) { <button class="text-link" name="destino" value="Confirmada">Confirmar</button> }
+                        @if (ahora >= c.FechaHora.AddMinutes(30)) { <button class="text-link" name="destino" value="Inasistencia">Marcar inasistencia</button> }
+                        <button class="text-link warning-link" name="destino" value="Cancelada" data-confirm="¿Cancelar esta cita?">Cancelar cita</button>
+                    </form>
+                }
+            </section>
+        }
+        @if (filtro is not null)
+        {
+            <section class="card inset availability"><h2><i class="ico calendar"></i> Horarios libres</h2><p>@filtro · @Model.Libres.Count turnos disponibles</p>
+                @if (Model.Libres.Count != 0) { <div class="slots">@foreach(var h in Model.Libres){<span class="pill info">@h.ToString("HH:mm")</span>}</div> }
+            </section>
+        }
+    </div>
+</div>

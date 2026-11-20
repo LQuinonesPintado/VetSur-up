@@ -1,0 +1,31 @@
+@model List<Refuerzo>
+@{
+    ViewData["Title"] = "Vacunaciones";
+    var vet = User.IsInRole("Veterinario");
+    var estado = (string)ViewBag.Estado;
+    var hoy = (DateOnly)ViewBag.Hoy;
+}
+<section class="page-head"><div><h1>Vacunaciones</h1><p>Consulta refuerzos próximos, vencidos y aplicados.</p></div>
+@if(vet){<a class="button primary" href="/pacientes?historias=true"><i class="ico plus"></i> Seleccionar paciente</a>}</section>
+<section class="card">
+    <form class="filters" method="get" action="/vacunas">
+        <label class="search-field"><span>Buscar</span><input type="search" name="q" placeholder="Paciente, historia clínica o vacuna" value="@ViewBag.Q" /></label>
+        <label><span>Estado</span><select name="estado">@foreach(var e in new[]{"Próximos","Vencidos","Pendientes","Aplicados"}){<option selected="@(estado == e)">@e</option>}</select></label>
+        <button class="button secondary"><i class="ico search"></i> Buscar</button>
+    </form>
+    @if(Model.Count == 0){<div class="empty">No hay refuerzos con estos filtros.</div>}
+    else
+    {
+        <div class="table-scroll"><table><thead><tr><th>Paciente</th><th>Vacuna</th><th>Fecha prevista</th><th>Estado</th><th>Acción</th></tr></thead><tbody>
+        @foreach(var r in Model)
+        {
+            var v = r.Vacuna;
+            var aplicado = r.Aplicado is not null;
+            <tr><td><a asp-controller="Historia" asp-action="Index" asp-route-id="@v.PacienteId"><strong>@v.Paciente.Nombre</strong></a><span class="cell-note">@v.Paciente.CodigoHistoria</span></td>
+                <td>@v.Nombre<span class="cell-note">Lote anterior @v.Lote</span></td><td>@v.ProximaDosis?.ToString("dd/MM/yyyy")</td>
+                <td>@if(aplicado){<span class="pill atendida">Aplicado</span><span class="cell-note">@r.Aplicado?.FechaAplicacion.ToString("dd/MM/yyyy")</span>}else{<span class="pill @(v.ProximaDosis < hoy ? "vencido" : "pending")">@(v.ProximaDosis < hoy ? "Vencido" : "Pendiente")</span>}</td>
+                <td>@if(vet && !aplicado && v.Paciente.Estado != EstadoPaciente.Fallecido){<a class="text-link" asp-action="Formulario" asp-route-id="@v.PacienteId" asp-route-refuerzo="@v.Id">Registrar refuerzo</a>}else{<a class="text-link" asp-controller="Historia" asp-action="Index" asp-route-id="@v.PacienteId">Ver historia</a>}</td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>

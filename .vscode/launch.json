@@ -1,0 +1,15 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "VetSur local",
+      "type": "coreclr",
+      "request": "launch",
+      "preLaunchTask": "Compilar VetSur",
+      "program": "${workspaceFolder}/VetSur.Web/bin/Debug/net8.0/win-x64/VetSur.Web.exe",
+      "cwd": "${workspaceFolder}/VetSur.Web",
+      "args": ["--no-browser"],
+      "serverReadyAction": {"action": "openExternally", "pattern": "Now listening on:\\s+(http://\\S+)"}
+    }
+  ]
+}

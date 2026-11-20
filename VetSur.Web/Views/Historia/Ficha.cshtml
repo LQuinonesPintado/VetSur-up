@@ -1,0 +1,46 @@
+@model Historia
+@{
+    Layout = null;
+    var p = Model.Paciente;
+}
+<!doctype html>
+<html lang="es-PE">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Ficha @p.CodigoHistoria · VetSur</title><link rel="stylesheet" href="/assets/app.css" /><script src="/assets/app.js" defer></script></head>
+<body class="print-body">
+    <nav class="actions print-tools"><a class="button secondary" asp-action="Index" asp-route-id="@p.Id">Volver a historia</a><button class="button primary" type="button" data-print><i class="ico printer"></i> Imprimir / Guardar PDF</button></nav>
+    <main class="print-sheet">
+        <header><p class="meta">VetSur · Clínica veterinaria · Lima Sur</p><h1>Ficha clínica de @p.Nombre</h1><p>@p.CodigoHistoria · @p.Especie.Nombre · @p.Sexo · @p.Estado</p></header>
+        <section><h2>Identificación</h2><p>Propietario: @p.Propietario.Nombre</p><p>Peso actual: @p.PesoKg.ToString("0.00") kg</p>
+        @if(p.Raza is not null){<p>Raza: @p.Raza.Nombre</p>}
+        @if(p.Microchip is not null){<p>Microchip: @p.Microchip</p>}
+        @if(p.Alergias is not null){<p><strong>Alertas:</strong> @p.Alergias</p>}</section>
+        <section><h2>Atenciones</h2>
+        @if(Model.Atenciones.Count == 0){<p>Sin atenciones registradas.</p>}
+        @foreach(var a in Model.Atenciones)
+        {
+            <article><h3>@a.FechaUtc.AddHours(-5).ToString("dd/MM/yyyy HH:mm") · @a.Veterinario.Nombre</h3><p>Diagnóstico: @a.Diagnostico</p><p>Anamnesis: @a.Anamnesis</p><p>Tratamiento: @a.Tratamiento</p><p>Peso: @a.PesoKg.ToString("0.00") kg · Temperatura: @a.Temperatura.ToString("0.##") °C</p>
+            @if(a.Observaciones is not null){<p>Observaciones: @a.Observaciones</p>}</article>
+        }
+        </section>
+        <section><h2>Vacunaciones</h2>
+        @if(Model.Vacunas.Count == 0){<p>Sin vacunas registradas.</p>}
+        else
+        {
+            <table><thead><tr><th>Vacuna</th><th>Lote</th><th>Aplicación</th><th>Refuerzo</th></tr></thead><tbody>
+            @foreach(var v in Model.Vacunas){<tr><td>@v.Nombre</td><td>@v.Lote</td><td>@v.FechaAplicacion.ToString("dd/MM/yyyy")</td><td>@(v.ProximaDosis?.ToString("dd/MM/yyyy") ?? "—") @(Model.Vacunas.Any(x => x.RefuerzoDeId == v.Id) ? "· Aplicado" : "")</td></tr>}
+            </tbody></table>
+        }
+        </section>
+        <section><h2>Citas</h2>
+        @if(Model.Citas.Count == 0){<p>Sin citas registradas.</p>}
+        else
+        {
+            <table><thead><tr><th>Turno</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>
+            @foreach(var c in Model.Citas){<tr><td>@c.FechaHora.ToString("dd/MM/yyyy HH:mm")</td><td>@c.Motivo</td><td>@c.Estado</td></tr>}
+            </tbody></table>
+        }
+        </section>
+        <footer>Ficha de uso autorizado · Emitida el @(((DateOnly)ViewBag.Hoy).ToString("dd/MM/yyyy"))</footer>
+    </main>
+</body>
+</html>

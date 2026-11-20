@@ -1,0 +1,19 @@
+@model UsuarioForm
+@{
+    var titulo = Model.Id == 0 ? "Registrar usuario" : "Editar usuario";
+    ViewData["Title"] = titulo;
+}
+<a class="back" href="/usuarios"><i class="ico arrow-left"></i> Usuarios</a>
+<section class="page-head"><div><h1>@titulo</h1><p>Define el acceso del personal según su función.</p></div></section>
+<form asp-action="Guardar" method="post" class="card form-card">
+    <input asp-for="Id" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label><span>Nombres y apellidos <b>*</b></span><input asp-for="Nombre" required /><span asp-validation-for="Nombre"></span></label>
+        <label><span>Nombre de usuario <b>*</b></span><input asp-for="NombreUsuario" autocomplete="off" required /><span asp-validation-for="NombreUsuario"></span></label>
+        <label><span>Rol <b>*</b></span><select asp-for="Rol" asp-items="Html.GetEnumSelectList<Rol>()"></select><span asp-validation-for="Rol"></span></label>
+        <label><span>Contraseña @(Model.Id == 0 ? "*" : "nueva")</span><input asp-for="Clave" type="password" autocomplete="new-password" minlength="12" required="@(Model.Id == 0)" /><span asp-validation-for="Clave"></span><small>@(Model.Id == 0 ? "Mínimo 12 caracteres." : "Deja el campo vacío para conservar la contraseña.")</small></label>
+        <label class="wide checkline"><input asp-for="Activo" type="checkbox" /><span>Cuenta activa</span></label>
+    </div>
+    <div class="form-actions"><a class="button secondary" href="/usuarios">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar cuenta</button></div>
+</form>

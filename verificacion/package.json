@@ -1,0 +1,9 @@
+{
+  "name": "vetsur-verificacion",
+  "private": true,
+  "scripts": {
+    "test": "node casos.cjs",
+    "carga": "node carga.cjs"
+  },
+  "devDependencies": { "playwright": "1.62.1" }
+}

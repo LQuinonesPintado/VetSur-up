@@ -1,0 +1,50 @@
+@model PanelDia
+@{
+    ViewData["Title"] = "Panel diario";
+    var abiertas = Model.Citas.Count(x => Reglas.CitaAbierta(x.Estado));
+    var recepcion = !User.IsInRole("Veterinario");
+}
+<section class="page-head">
+    <div><div class="date-line"><i class="ico calendar"></i> @Model.Fecha.ToString("dddd, d 'de' MMMM 'de' yyyy")</div><h1>Panel diario</h1><p>Citas, actividad clínica y refuerzos de vacunación.</p></div>
+    <div class="actions"><a class="button secondary" href="/agenda"><i class="ico calendar"></i> Ver agenda</a>
+    @if (recepcion) { <a class="button primary" asp-controller="Agenda" asp-action="Formulario"><i class="ico plus"></i> Programar cita</a> }</div>
+</section>
+<section class="stats" aria-label="Indicadores diarios">
+    <article class="stat"><span class="tile-icon"><i class="ico calendar"></i></span><div><p>Citas abiertas hoy</p><strong>@abiertas</strong></div></article>
+    <article class="stat"><span class="tile-icon"><i class="ico heart"></i></span><div><p>Pacientes activos</p><strong>@Model.PacientesActivos</strong></div></article>
+    <article class="stat"><span class="tile-icon"><i class="ico clipboard"></i></span><div><p>Atenciones de hoy</p><strong>@Model.AtencionesHoy</strong></div></article>
+    <article class="stat"><span class="tile-icon amber"><i class="ico shield"></i></span><div><p>Refuerzos en 7 días</p><strong>@Model.Proximas.Count</strong></div></article>
+</section>
+<div class="split">
+    <section class="card">
+        <div class="card-head"><div><h2><i class="ico clock"></i> Agenda de hoy</h2><p>Turnos programados para este día.</p></div><a class="text-link" href="/agenda">Ver agenda <i class="ico arrow-right"></i></a></div>
+        @if (Model.Citas.Count == 0) { <div class="empty">No hay citas registradas para hoy.</div> }
+        else
+        {
+            <div class="table-scroll">
+                <table><thead><tr><th>Hora</th><th>Paciente</th><th>Veterinario</th><th>Estado</th></tr></thead>
+                <tbody>
+                @foreach (var c in Model.Citas)
+                {
+                    <tr><td class="time">@c.FechaHora.ToString("HH:mm")</td><td><a asp-controller="Agenda" asp-action="Index" asp-route-seleccion="@c.Id"><strong>@c.Paciente.Nombre</strong></a><span class="cell-note">@c.Motivo</span></td><td>@c.Veterinario.Nombre</td><td><span class="pill @c.Estado.ToString().ToLowerInvariant()">@c.Estado</span></td></tr>
+                }
+                </tbody></table>
+            </div>
+        }
+    </section>
+    <section class="card">
+        <div class="card-head"><div><h2><i class="ico shield"></i> Próximos refuerzos</h2><p>Dosis pendientes desde hoy.</p></div></div>
+        @if (Model.Proximas.Count == 0) { <div class="empty">No hay dosis próximas.</div> }
+        else
+        {
+            <ul class="entity-list">
+            @foreach (var item in Model.Proximas.Take(6))
+            {
+                var v = item.Vacuna;
+                <li><span class="tile-icon small"><i class="ico shield"></i></span><div><a asp-controller="Historia" asp-action="Index" asp-route-id="@v.PacienteId"><strong>@v.Paciente.Nombre</strong></a><small>@v.Nombre</small></div><span class="pill pending">@v.ProximaDosis?.ToString("dd/MM")</span></li>
+            }
+            </ul>
+        }
+        <div class="card-foot"><a class="text-link" href="/vacunas">Abrir vacunaciones <i class="ico arrow-right"></i></a></div>
+    </section>
+</div>

@@ -1,0 +1,32 @@
+@model CitaForm
+@{
+    var titulo = Model.CitaAnteriorId.HasValue ? "Reprogramar cita" : "Programar cita";
+    ViewData["Title"] = titulo;
+    var pacientes = (List<Paciente>)ViewBag.Pacientes;
+    var veterinarios = (List<Usuario>)ViewBag.Veterinarios;
+    var horarios = (IReadOnlyList<TimeOnly>)ViewBag.Horarios;
+}
+<a class="back" href="/agenda"><i class="ico arrow-left"></i> Agenda de citas</a>
+<section class="page-head"><div><h1>@titulo</h1><p>Selecciona un turno de 30 minutos dentro del horario de atención.</p></div></section>
+<form asp-action="Guardar" method="post" class="card form-card" data-appointment>
+    <input asp-for="CitaAnteriorId" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label><span>Paciente <b>*</b></span>
+        @if (Model.CitaAnteriorId.HasValue)
+        {
+            <input asp-for="PacienteId" type="hidden" />
+            <input value="@pacientes.FirstOrDefault(x => x.Id == Model.PacienteId)?.Nombre" readonly aria-label="Paciente" />
+        }
+        else
+        {
+            <select asp-for="PacienteId" required><option value="">Selecciona al paciente</option>@foreach(var p in pacientes){<option value="@p.Id">@p.Nombre · @p.CodigoHistoria</option>}</select>
+        }
+        <span asp-validation-for="PacienteId"></span></label>
+        <label><span>Veterinario <b>*</b></span><select asp-for="VeterinarioId" required><option value="">Selecciona al veterinario</option>@foreach(var v in veterinarios){<option value="@v.Id">@v.Nombre</option>}</select><span asp-validation-for="VeterinarioId"></span></label>
+        <label><span>Fecha <b>*</b></span><input asp-for="Fecha" type="date" min="@(((DateOnly)ViewBag.Hoy).ToString("yyyy-MM-dd"))" required /><span asp-validation-for="Fecha"></span></label>
+        <label><span>Hora disponible <b>*</b></span><select name="Hora" id="Hora" required><option value="">Selecciona el turno</option>@foreach(var h in horarios){<option value="@h.ToString("HH:mm")" selected="@(h == Model.Hora)">@h.ToString("HH:mm")</option>}</select><span asp-validation-for="Hora"></span><small id="slot-feedback" aria-live="polite">L–S 08:00 a 20:00 · D 08:00 a 13:00</small></label>
+        <label class="wide"><span>Motivo <b>*</b></span><textarea asp-for="Motivo" rows="3" required></textarea><span asp-validation-for="Motivo"></span></label>
+    </div>
+    <div class="form-actions"><a class="button secondary" href="/agenda">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> @(Model.CitaAnteriorId.HasValue ? "Guardar nuevo turno" : "Guardar cita")</button></div>
+</form>

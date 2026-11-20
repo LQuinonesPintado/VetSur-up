@@ -1,0 +1,102 @@
+@model Historia
+@{
+    var p = Model.Paciente;
+    var vet = User.IsInRole("Veterinario");
+    var admin = User.IsInRole("Administrador");
+    ViewData["Title"] = p.Nombre + " · Historia clínica";
+    var hoy = (DateOnly)ViewBag.Hoy;
+    var pesos = Model.Atenciones.Take(6).Reverse().ToList();
+}
+<a class="back" href="/pacientes?historias=true"><i class="ico arrow-left"></i> Historias clínicas</a>
+<section class="card inset history-head">
+    <div class="identity">
+        <span class="brand-mark patient-mark" aria-hidden="true"><span class="paw"></span></span>
+        <div class="identity-main"><div class="inline"><h1>@p.Nombre</h1><span class="pill info">@p.CodigoHistoria</span><span class="pill @p.Estado.ToString().ToLowerInvariant()">@p.Estado</span></div>
+            <p>@p.Especie.Nombre@(p.Raza is not null ? " · " + p.Raza.Nombre : "") · @p.Sexo@(p.Esterilizado ? " · Esterilizado" : "")</p>
+            <p class="meta"> <i class="ico heart"></i> @p.PesoKg.ToString("0.00") kg
+                @if(p.Microchip is not null){<span><i class="ico tag"></i> @p.Microchip</span>}
+                @if(p.FechaNacimiento.HasValue){<span><i class="ico calendar"></i> @p.FechaNacimiento?.ToString("dd/MM/yyyy")</span>}
+            </p>
+        </div>
+        <div class="actions">
+            @if(!vet){<a class="button secondary" asp-controller="Pacientes" asp-action="Formulario" asp-route-id="@p.Id"><i class="ico pencil"></i> Editar paciente</a>}
+            @if(vet || admin){<a class="button secondary" asp-action="Ficha" asp-route-id="@p.Id"><i class="ico printer"></i> Imprimir ficha</a>}
+            @if(vet && p.Estado != EstadoPaciente.Fallecido){<a class="button primary" asp-action="Atencion" asp-route-id="@p.Id"><i class="ico plus"></i> Nueva atención</a>}
+        </div>
+    </div>
+    @if(p.Alergias is not null){<div class="notice danger clinical-alert"><i class="ico warning"></i><strong>Alerta clínica</strong><span>@p.Alergias</span></div>}
+    <dl class="detail owner-detail tint"><div><dt>Propietario titular</dt><dd>@p.Propietario.Nombre</dd></div><div><dt>Documento</dt><dd>@p.Propietario.TipoDocumento @p.Propietario.NumeroDocumento</dd></div><div><dt>Celular</dt><dd>@p.Propietario.Celular</dd></div><div><dt>Dirección</dt><dd>@p.Propietario.Direccion · @p.Propietario.Distrito</dd></div></dl>
+</section>
+<nav class="tabs" aria-label="Secciones de la historia">
+    <a href="#atenciones"><i class="ico clipboard"></i> Atenciones <span>@Model.Atenciones.Count</span></a><a href="#vacunas"><i class="ico shield"></i> Vacunaciones <span>@Model.Vacunas.Count</span></a><a href="#citas"><i class="ico calendar"></i> Citas <span>@Model.Citas.Count</span></a><a href="#evolucion"><i class="ico graph"></i> Evolución de peso</a>
+</nav>
+<div class="split history-grid">
+    <div class="stack">
+        <section id="atenciones" class="card">
+            <div class="card-head tint"><div><h2><i class="ico clipboard"></i> Historial de atenciones</h2><p>Ordenado por la atención más reciente.</p></div></div>
+            @if(Model.Atenciones.Count == 0){<div class="empty">Todavía no hay atenciones.</div>}
+            <div class="timeline">
+            @foreach(var a in Model.Atenciones)
+            {
+                <article><div class="timeline-head"><div><div class="cell-note">@a.FechaUtc.AddHours(-5).ToString("dd/MM/yyyy · HH:mm") · @a.Veterinario.Nombre</div><h3>@a.Diagnostico</h3></div><span class="pill info">@a.PesoKg.ToString("0.00") kg · @a.Temperatura.ToString("0.##") °C</span></div>
+                    <dl class="clinical-data"><div><dt>Anamnesis</dt><dd>@a.Anamnesis</dd></div><div><dt>Tratamiento</dt><dd>@a.Tratamiento</dd></div>
+                    @if(a.Observaciones is not null){<div><dt>Observaciones</dt><dd>@a.Observaciones</dd></div>}</dl>
+                </article>
+            }
+            </div>
+        </section>
+        <section id="citas" class="card">
+            <div class="card-head"><h2><i class="ico calendar"></i> Citas del paciente</h2></div>
+            @if(Model.Citas.Count == 0){<div class="empty">Todavía no hay citas.</div>}
+            else
+            {
+                <div class="table-scroll"><table><thead><tr><th>Fecha y hora</th><th>Motivo</th><th>Estado</th></tr></thead><tbody>
+                @foreach(var c in Model.Citas){<tr><td>@c.FechaHora.ToString("dd/MM/yyyy HH:mm")</td><td>@c.Motivo<span class="cell-note">@c.Veterinario.Nombre@(c.CitaAnteriorId.HasValue ? " · Turno reprogramado" : "")</span></td><td><span class="pill @c.Estado.ToString().ToLowerInvariant()">@c.Estado</span></td></tr>}
+                </tbody></table></div>
+            }
+        </section>
+    </div>
+    <div class="stack">
+        <section id="vacunas" class="card">
+            <div class="card-head tint"><div><h2><i class="ico shield"></i> Vacunaciones</h2><p>Dosis aplicadas y refuerzos.</p></div></div>
+            @if(Model.Vacunas.Count == 0){<div class="empty">Todavía no hay vacunas.</div>}
+            <ul class="entity-list">
+                @foreach(var v in Model.Vacunas)
+                {
+                    var aplicada = Model.Vacunas.Any(x => x.RefuerzoDeId == v.Id);
+                    <li><div><strong>@v.Nombre</strong><small>@v.FechaAplicacion.ToString("dd/MM/yyyy") · Lote @v.Lote</small>
+                        @if(v.ProximaDosis.HasValue){<small>Próxima dosis @v.ProximaDosis?.ToString("dd/MM/yyyy")</small>}</div>
+                        @if(aplicada){<span class="pill atendida">Aplicado</span>}
+                        else if(v.ProximaDosis.HasValue && p.Estado != EstadoPaciente.Fallecido){<span class="pill @(v.ProximaDosis < hoy ? "vencido" : "pending")">@(v.ProximaDosis < hoy ? "Vencido" : "Pendiente")</span>}
+                    </li>
+                }
+            </ul>
+            @if(vet && p.Estado != EstadoPaciente.Fallecido){<div class="card-foot"><a class="text-link" asp-controller="Vacunas" asp-action="Formulario" asp-route-id="@p.Id"><i class="ico plus"></i> Registrar vacuna</a></div>}
+        </section>
+        <section id="evolucion" class="card inset">
+            <h2><i class="ico graph"></i> Evolución de peso</h2>
+            @if(pesos.Count == 0){<p class="muted">El peso se agrega al registrar una atención.</p>}
+            else
+            {
+                <ol class="weight-chart" aria-label="Últimos pesos registrados">
+                @foreach(var a in pesos)
+                {
+                    var maximo = pesos.Max(x => x.PesoKg);
+                    var ratio = (int)(a.PesoKg / maximo * 100m);
+                    <li><small>@a.FechaUtc.AddHours(-5).ToString("dd/MM")</small><meter min="0" max="100" value="@ratio" aria-label="@a.PesoKg.ToString("0.00") kg"></meter><strong>@a.PesoKg.ToString("0.00") kg</strong></li>
+                }
+                </ol>
+            }
+        </section>
+        @if(p.Estado != EstadoPaciente.Fallecido)
+        {
+            <section class="card inset"><h2>Estado del paciente</h2>
+                <form asp-controller="Pacientes" asp-action="Estado" asp-route-id="@p.Id" method="post" class="state-form">
+                    <label><span>Nuevo estado</span><select name="destino" required><option value="">Selecciona un estado</option>@foreach(var e in Enum.GetValues<EstadoPaciente>().Where(x => x != p.Estado)){<option value="@e">@e</option>}</select></label>
+                    <small>El estado Fallecido es definitivo y cancela sus citas futuras.</small>
+                    <button class="button secondary" type="submit" data-confirm-state>Actualizar estado</button>
+                </form>
+            </section>
+        }
+    </div>
+</div>

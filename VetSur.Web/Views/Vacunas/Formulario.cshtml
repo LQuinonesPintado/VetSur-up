@@ -1,0 +1,19 @@
+@model VacunaForm
+@{
+    var titulo = Model.RefuerzoDeId.HasValue ? "Registrar refuerzo" : "Registrar vacuna";
+    var p = (Paciente)ViewBag.Paciente;
+    ViewData["Title"] = titulo;
+}
+<a class="back" asp-controller="Historia" asp-action="Index" asp-route-id="@p.Id"><i class="ico arrow-left"></i> Historia de @p.Nombre</a>
+<section class="page-head"><div><h1>@titulo</h1><p>@p.Nombre · @p.CodigoHistoria</p></div></section>
+<form asp-action="Guardar" method="post" class="card form-card">
+    <input asp-for="PacienteId" type="hidden" /><input asp-for="RefuerzoDeId" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label><span>Vacuna <b>*</b></span><input asp-for="Nombre" readonly="@Model.RefuerzoDeId.HasValue" required /><span asp-validation-for="Nombre"></span></label>
+        <label><span>Lote <b>*</b></span><input asp-for="Lote" required /><span asp-validation-for="Lote"></span></label>
+        <label><span>Fecha de aplicación <b>*</b></span><input asp-for="FechaAplicacion" type="date" max="@(((DateOnly)ViewBag.Hoy).ToString("yyyy-MM-dd"))" required /><span asp-validation-for="FechaAplicacion"></span></label>
+        <label><span>Próxima dosis</span><input asp-for="ProximaDosis" type="date" /><span asp-validation-for="ProximaDosis"></span></label>
+    </div>
+    <div class="form-actions"><a class="button secondary" asp-controller="Historia" asp-action="Index" asp-route-id="@p.Id">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar @(Model.RefuerzoDeId.HasValue ? "refuerzo" : "vacuna")</button></div>
+</form>

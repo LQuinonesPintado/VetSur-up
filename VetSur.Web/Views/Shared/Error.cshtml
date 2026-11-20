@@ -1,0 +1,12 @@
+@model int
+@{
+    ViewData["Title"] = "Acceso y navegación";
+    if (!(User.Identity?.IsAuthenticated ?? false)) Layout = null;
+    var titulo = Model == 403 ? "Acceso restringido" : Model == 404 ? "Página no encontrada" : Model == 400 ? "Solicitud inválida" : "Ocurrió un error";
+    var mensaje = Model == 403 ? "Tu perfil no tiene permiso para abrir esta página." : Model == 404 ? "Revisa la dirección o regresa al panel." : "Intenta nuevamente desde el inicio de VetSur.";
+}
+@if (Layout is null)
+{
+    <link rel="stylesheet" href="/assets/app.css" />
+}
+<section class="card empty error-page"><i class="ico warning"></i><h1>@titulo</h1><p>@mensaje</p><a class="button primary" href="/">Volver a VetSur</a></section>

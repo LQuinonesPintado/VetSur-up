@@ -1,0 +1,22 @@
+@model AtencionForm
+@{
+    var historia = (Historia)ViewBag.Historia;
+    var p = historia.Paciente;
+    ViewData["Title"] = "Registrar atención";
+}
+<a class="back" asp-action="Index" asp-route-id="@p.Id"><i class="ico arrow-left"></i> Historia de @p.Nombre</a>
+<section class="page-head"><div><h1>Registrar atención</h1><p>@p.Nombre · @p.CodigoHistoria @(Model.CitaId.HasValue ? "· Cita vinculada" : "")</p></div></section>
+@if(p.Alergias is not null){<div class="notice danger"><i class="ico warning"></i><strong>Alerta clínica</strong> @p.Alergias</div>}
+<form asp-action="GuardarAtencion" method="post" class="card form-card">
+    <input asp-for="PacienteId" type="hidden" /><input asp-for="CitaId" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label class="wide"><span>Anamnesis y motivo <b>*</b></span><textarea asp-for="Anamnesis" rows="3" required></textarea><span asp-validation-for="Anamnesis"></span></label>
+        <label><span>Peso (kg) <b>*</b></span><input asp-for="PesoKg" type="number" min="0.05" max="150" step="0.01" required /><span asp-validation-for="PesoKg"></span></label>
+        <label><span>Temperatura (°C) <b>*</b></span><input asp-for="Temperatura" type="number" min="35" max="43" step="0.01" required /><span asp-validation-for="Temperatura"></span></label>
+        <label class="wide"><span>Diagnóstico <b>*</b></span><textarea asp-for="Diagnostico" rows="2" required></textarea><span asp-validation-for="Diagnostico"></span></label>
+        <label class="wide"><span>Tratamiento <b>*</b></span><textarea asp-for="Tratamiento" rows="3" required></textarea><span asp-validation-for="Tratamiento"></span></label>
+        <label class="wide"><span>Observaciones</span><textarea asp-for="Observaciones" rows="3"></textarea><span asp-validation-for="Observaciones"></span></label>
+    </div>
+    <div class="form-actions"><a class="button secondary" asp-action="Index" asp-route-id="@p.Id">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar atención</button></div>
+</form>

@@ -1,0 +1,11 @@
+@model List<Usuario>
+@{ ViewData["Title"] = "Usuarios"; }
+<section class="page-head"><div><h1>Usuarios</h1><p>Gestiona las cuentas y los permisos del personal.</p></div><a class="button primary" asp-action="Formulario"><i class="ico plus"></i> Registrar usuario</a></section>
+<section class="card">
+    <div class="table-scroll"><table><thead><tr><th>Personal</th><th>Usuario</th><th>Rol</th><th>Estado</th><th>Acción</th></tr></thead><tbody>
+    @foreach(var u in Model)
+    {
+        <tr><td><strong>@u.Nombre</strong></td><td>@u.NombreUsuario</td><td>@u.Rol</td><td><span class="pill @(u.Activo ? "activo" : "inactivo")">@(u.Activo ? "Activo" : "Inactivo")</span></td><td><a class="text-link" asp-action="Formulario" asp-route-id="@u.Id">Editar cuenta</a></td></tr>
+    }
+    </tbody></table></div>
+</section>

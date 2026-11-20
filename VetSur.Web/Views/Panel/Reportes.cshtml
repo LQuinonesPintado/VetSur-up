@@ -1,0 +1,21 @@
+@model Reporte
+@{
+    ViewData["Title"] = "Reportes";
+}
+<section class="page-head"><div><h1>Reportes de gestión</h1><p>Recuento de citas por período, incluidos los estados de cierre.</p></div></section>
+<section class="card">
+    <form class="filters" method="get" action="/reportes">
+        <label><span>Desde</span><input name="desde" type="date" value="@Model.Desde.ToString("yyyy-MM-dd")" required /></label>
+        <label><span>Hasta</span><input name="hasta" type="date" value="@Model.Hasta.ToString("yyyy-MM-dd")" required /></label>
+        <label><span>Agrupar por</span><select name="agrupar">@foreach(var x in PanelService.Agrupaciones){<option value="@x" selected="@(x == Model.Agrupar)">@x</option>}</select></label>
+        <button class="button primary"><i class="ico graph"></i> Generar reporte</button>
+    </form>
+    <div asp-validation-summary="ModelOnly" class="validation inset" role="alert"></div>
+    @if(Model.Filas.Count == 0 && ViewData.ModelState.IsValid){<div class="empty">No hay citas en este período.</div>}
+    else if(Model.Filas.Count > 0)
+    {
+        <div class="table-scroll"><table><thead><tr><th>@Model.Agrupar</th><th>Citas</th></tr></thead><tbody>
+        @foreach(var fila in Model.Filas){<tr><td>@fila.Grupo</td><td class="time">@fila.Citas</td></tr>}
+        </tbody><tfoot><tr><th>Total</th><th>@Model.Filas.Sum(x => x.Citas)</th></tr></tfoot></table></div>
+    }
+</section>

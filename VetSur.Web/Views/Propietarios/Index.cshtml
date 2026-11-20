@@ -1,0 +1,24 @@
+@model List<Propietario>
+@{
+    ViewData["Title"] = "Propietarios";
+    var editar = !User.IsInRole("Veterinario");
+}
+<section class="page-head"><div><h1>Propietarios</h1><p>Responsables y contactos de los pacientes.</p></div>
+@if (editar) { <a class="button primary" asp-action="Formulario"><i class="ico plus"></i> Registrar propietario</a> }</section>
+<section class="card">
+    <form class="filters" method="get" action="/propietarios">
+        <label class="search-field"><span>Buscar</span><input type="search" name="q" value="@ViewBag.Q" placeholder="Nombre, documento o celular" /></label>
+        <label><span>Distrito</span><select name="distrito"><option value="">Todos</option>@foreach(var d in Reglas.Distritos){<option value="@d" selected="@(ViewBag.Distrito as string == d)">@d</option>}</select></label>
+        <button class="button secondary"><i class="ico search"></i> Buscar</button>
+    </form>
+    @if (Model.Count == 0) { <div class="empty">No se encontraron propietarios.</div> }
+    else
+    {
+        <div class="table-scroll"><table><thead><tr><th>Propietario</th><th>Documento</th><th>Celular</th><th>Distrito y dirección</th>@if(editar){<th>Acciones</th>}</tr></thead><tbody>
+        @foreach (var p in Model) {
+            <tr><td><strong>@p.Nombre</strong>@if(p.Correo is not null){<span class="cell-note">@p.Correo</span>}</td><td>@p.TipoDocumento @p.NumeroDocumento</td><td>@p.Celular</td><td>@p.Distrito<span class="cell-note">@p.Direccion</span></td>
+            @if(editar){<td><div class="actions left"><a class="text-link" asp-action="Formulario" asp-route-id="@p.Id">Editar</a><a class="text-link" asp-controller="Pacientes" asp-action="Formulario" asp-route-propietario="@p.Id">Registrar mascota</a></div></td>}</tr>
+        }
+        </tbody></table></div>
+    }
+</section>

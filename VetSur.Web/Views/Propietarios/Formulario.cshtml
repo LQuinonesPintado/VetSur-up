@@ -1,0 +1,26 @@
+@model PropietarioForm
+@{
+    var titulo = Model.Id == 0 ? "Registrar propietario" : "Editar propietario";
+    ViewData["Title"] = titulo;
+}
+<a class="back" href="/propietarios"><i class="ico arrow-left"></i> Propietarios</a>
+<section class="page-head"><div><h1>@titulo</h1><p>Datos del responsable de la mascota.</p></div></section>
+<form asp-action="Guardar" method="post" class="card form-card">
+    <input asp-for="Id" type="hidden" />
+    <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
+    <div class="form-grid">
+        <label><span>Tipo de documento <b>*</b></span><select asp-for="TipoDocumento" asp-items="Html.GetEnumSelectList<Documento>()"></select><span asp-validation-for="TipoDocumento"></span></label>
+        <label><span>Número de documento <b>*</b></span><input asp-for="NumeroDocumento" required /><span asp-validation-for="NumeroDocumento"></span></label>
+        <label><span>Nombres y apellidos <b>*</b></span><input asp-for="Nombre" autocomplete="off" required /><span asp-validation-for="Nombre"></span></label>
+        <label><span>Celular <b>*</b></span><input asp-for="Celular" type="tel" inputmode="numeric" required /><span asp-validation-for="Celular"></span></label>
+        <label><span>Correo electrónico</span><input asp-for="Correo" type="email" /><span asp-validation-for="Correo"></span></label>
+        <label><span>Distrito <b>*</b></span><select asp-for="Distrito" required><option value="">Selecciona un distrito</option>@foreach(var d in Reglas.Distritos){<option value="@d">@d</option>}</select><span asp-validation-for="Distrito"></span></label>
+        <label class="wide"><span>Dirección <b>*</b></span><input asp-for="Direccion" required /><span asp-validation-for="Direccion"></span></label>
+        @if(Model.Id == 0)
+        {
+            <label class="wide checkline"><input asp-for="Consentimiento" type="checkbox" /><span>El titular autorizó el registro de sus datos para la atención veterinaria.</span></label>
+            <span class="wide" asp-validation-for="Consentimiento"></span>
+        }
+    </div>
+    <div class="form-actions"><a class="button secondary" href="/propietarios">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar propietario</button></div>
+</form>
