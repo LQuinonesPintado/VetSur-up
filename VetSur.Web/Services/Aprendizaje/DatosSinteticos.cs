@@ -47,6 +47,15 @@ public static class DatosSinteticos
         new("Tortuga", "Orejas rojas", 1.0, 0.6, [(Ocular, 0.4)])
     ];
 
+    /// <summary>Tendencias estacionales ilustrativas: verano favorece piel, oídos y digestivo; invierno, respiratorio y articular.</summary>
+    private static readonly Dictionary<string, (int Grupo, double Efecto)[]> EfectosEstacion = new()
+    {
+        ["Verano"] = [(Dermatologica, 0.7), (Otitis, 0.5), (Gastro, 0.4), (Respiratoria, -0.4)],
+        ["Otoño"] = [(Respiratoria, 0.3), (Articular, 0.1)],
+        ["Invierno"] = [(Respiratoria, 0.9), (Articular, 0.4), (Dermatologica, -0.4), (Otitis, -0.2)],
+        ["Primavera"] = [(Dermatologica, 0.4), (Ocular, 0.5), (Respiratoria, 0.2)]
+    };
+
     public static List<FilaEnfermedad> Enfermedades(int cantidad, int semilla = 2026)
     {
         var azar = new Random(semilla);
@@ -78,6 +87,9 @@ public static class DatosSinteticos
                 logits[Cardiaca] -= 1.0; logits[Dental] -= 1.0; logits[Endocrina] -= 0.8;
             }
             if (esterilizado) { logits[Endocrina] += 0.4; logits[Urinaria] += 0.2; }
+            // Estacionalidad de Lima: calor y humedad en verano, frío húmedo en invierno, pólenes en primavera.
+            var mes = 1 + azar.Next(12);
+            foreach (var (grupo, efecto) in EfectosEstacion[Temporada.Estacion(mes)]) logits[grupo] += efecto;
             if (especie == "Felino" && macho) logits[Urinaria] += 0.4;
             if (sobrepeso > 1) { logits[Endocrina] += 0.7; logits[Articular] += 0.4; }
             // Variación individual: hace que el historial aporte información más allá de la raza.
@@ -93,7 +105,7 @@ public static class DatosSinteticos
             for (var i = 0; i < proxima.Length; i++) proxima[i] += 0.7 * antecedentes[i];
             var categoria = nombres[Elegir(azar, Softmax(proxima))];
 
-            var perfil = new PerfilClinico(especie, raza.Raza, macho ? "Macho" : "Hembra", esterilizado, edad, pesoKg, antecedentes);
+            var perfil = new PerfilClinico(especie, raza.Raza, macho ? "Macho" : "Hembra", esterilizado, edad, pesoKg, antecedentes, mes);
             filas.Add(FilaEnfermedad.Desde(perfil, categoria));
         }
         return filas;

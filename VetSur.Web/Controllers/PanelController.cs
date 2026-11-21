@@ -2,7 +2,6 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VetSur.Web.Models;
 using VetSur.Web.Services;
-using VetSur.Web.Services.Aprendizaje;
 
 namespace VetSur.Web.Controllers;
 
@@ -12,32 +11,40 @@ public sealed class PanelController(PanelService panel, TimeProvider reloj) : Co
     public async Task<IActionResult> Index() => View(await panel.PanelAsync());
 
     [Authorize(Roles = Permisos.Administracion), HttpGet("/reportes")]
-    public async Task<IActionResult> Reportes(DateOnly? desde, DateOnly? hasta, string agrupar = "Estado")
+    public async Task<IActionResult> Reportes([FromServices] ReporteService reportes, DateOnly? desde, DateOnly? hasta,
+        DateOnly? dia, string agrupar = "Estado")
     {
         var hoy = Reglas.FechaLima(reloj);
         var inicio = desde ?? new DateOnly(hoy.Year, hoy.Month, 1);
-        var fin = hasta ?? hoy;
+        var fin = hasta ?? new DateOnly(hoy.Year, hoy.Month, DateTime.DaysInMonth(hoy.Year, hoy.Month));
         try
         {
             if (!ModelState.IsValid) throw new ReglaException("", "Revisa el formato de las fechas.");
-            return View(await panel.ReporteAsync(inicio, fin, agrupar));
+            return View(await reportes.ReporteAsync(inicio, fin, agrupar, dia));
         }
         catch (ReglaException ex)
         {
             ModelState.AddModelError(ex.Campo, ex.Message);
-            return View(new Reporte(inicio, fin, agrupar, []));
+            ViewBag.Desde = inicio;
+            ViewBag.Hasta = fin;
+            return View("ReporteInvalido");
         }
     }
 
-    [Authorize(Roles = Permisos.Administracion), HttpGet("/modelos")]
-    public IActionResult Modelos([FromServices] ModelosClinicos modelos) => View(modelos.Resumen);
-
-    [Authorize(Roles = Permisos.Administracion), HttpPost("/modelos/reentrenar")]
-    public async Task<IActionResult> Reentrenar([FromServices] EntrenadorModelos entrenador)
+    [Authorize(Roles = Permisos.Administracion), HttpGet("/reportes/exportar")]
+    public async Task<IActionResult> Exportar([FromServices] ReporteService reportes, DateOnly desde, DateOnly hasta)
     {
-        var resumen = await entrenador.EntrenarAsync(HttpContext.RequestAborted);
-        TempData["Ok"] = $"Modelos reentrenados con {resumen.Inasistencia.Reales} citas y {resumen.Enfermedad.Reales} atenciones de la clínica.";
-        return RedirectToAction(nameof(Modelos));
+        try
+        {
+            if (!ModelState.IsValid) throw new ReglaException("", "Revisa el formato de las fechas.");
+            return File(await reportes.ExportarCsvAsync(desde, hasta), "text/csv; charset=utf-8",
+                $"vetsur-citas-{desde:yyyyMMdd}-{hasta:yyyyMMdd}.csv");
+        }
+        catch (ReglaException ex)
+        {
+            TempData["Error"] = ex.Message;
+            return RedirectToAction(nameof(Reportes));
+        }
     }
 }
 

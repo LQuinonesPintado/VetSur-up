@@ -46,3 +46,9 @@ public static class Reglas
 
     public static string Contiene(string term) => "%" + term.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]") + "%";
 }
+
+/// <summary>Identificador de compilación para invalidar la caché del navegador cuando cambian los recursos estáticos.</summary>
+public static class VersionRecursos
+{
+    public static string Valor { get; } = typeof(VersionRecursos).Assembly.ManifestModule.ModuleVersionId.ToString("N")[..8];
+}

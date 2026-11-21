@@ -6,7 +6,7 @@
     var hoy = (DateOnly)ViewBag.Hoy;
 }
 <section class="page-head"><div><h1>Vacunaciones</h1><p>Consulta refuerzos próximos, vencidos y aplicados.</p></div>
-@if(vet){<a class="button primary" href="/pacientes?historias=true"><i class="ico plus"></i> Seleccionar paciente</a>}</section>
+@if(vet){<a class="button primary" href="/historias"><i class="ico plus"></i> Seleccionar paciente</a>}</section>
 <section class="card">
     <form class="filters" method="get" action="/vacunas">
         <label class="search-field"><span>Buscar</span><input type="search" name="q" placeholder="Paciente, historia clínica o vacuna" value="@ViewBag.Q" /></label>

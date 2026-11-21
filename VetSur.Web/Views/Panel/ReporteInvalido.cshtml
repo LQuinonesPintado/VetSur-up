@@ -1,0 +1,12 @@
+@{
+    ViewData["Title"] = "Reportes";
+}
+<section class="page-head"><div><h1>Reportes de gestión</h1><p>Tasas de atención, rotación de pacientes, carga del equipo, cronograma de citas y proyecciones.</p></div></section>
+<section class="card">
+    <form class="filters" method="get" action="/reportes">
+        <label><span>Desde</span><input name="desde" type="date" value="@(((DateOnly)ViewBag.Desde).ToString("yyyy-MM-dd"))" required /></label>
+        <label><span>Hasta</span><input name="hasta" type="date" value="@(((DateOnly)ViewBag.Hasta).ToString("yyyy-MM-dd"))" required /></label>
+        <button class="button primary"><i class="ico graph"></i> Generar reporte</button>
+    </form>
+    <div asp-validation-summary="ModelOnly" class="validation inset" role="alert"></div>
+</section>

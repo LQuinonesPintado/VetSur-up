@@ -23,17 +23,33 @@ public sealed class ClinicaService(IUnidadDeTrabajo datos, TimeProvider reloj, M
         return new Historia(p, atenciones, vacunas, citas);
     }
 
-    /// <summary>Grupos de enfermedad con mayor probabilidad estimada según especie, raza, perfil y antecedentes del paciente.</summary>
+    /// <summary>
+    /// Grupos de enfermedad con mayor probabilidad estimada según especie, raza, perfil, antecedentes del paciente y
+    /// estación del año en curso.
+    /// </summary>
     public IReadOnlyList<Predisposicion>? Predisposicion(Historia historia)
     {
         var p = historia.Paciente;
         if (p.Estado == EstadoPaciente.Fallecido) return null;
+        var hoy = Reglas.FechaLima(reloj);
+        return Predecir(Perfil(p, Antecedentes(historia.Atenciones.Select(x => x.Diagnostico)), hoy, hoy.Month), 3);
+    }
+
+    public static int[] Antecedentes(IEnumerable<string> diagnosticos)
+    {
         var antecedentes = new int[CategoriasClinicas.Cantidad];
-        foreach (var a in historia.Atenciones)
-            if (CategoriasClinicas.Clasificar(a.Diagnostico) is int grupo) antecedentes[grupo]++;
-        var perfil = new PerfilClinico(p.Especie.Nombre, p.Raza?.Nombre, p.Sexo.ToString(), p.Esterilizado,
-            EntrenadorModelos.EdadAnios(p.FechaNacimiento, Reglas.FechaLima(reloj)), (double)p.PesoKg, antecedentes);
-        try { return modelos.Enfermedades(perfil); }
+        foreach (var d in diagnosticos)
+            if (CategoriasClinicas.Clasificar(d) is int grupo) antecedentes[grupo]++;
+        return antecedentes;
+    }
+
+    public static PerfilClinico Perfil(Paciente p, int[] antecedentes, DateOnly hoy, int mes) =>
+        new(p.Especie.Nombre, p.Raza?.Nombre, p.Sexo.ToString(), p.Esterilizado,
+            EntrenadorModelos.EdadAnios(p.FechaNacimiento, hoy), (double)p.PesoKg, antecedentes, mes);
+
+    public IReadOnlyList<Predisposicion>? Predecir(PerfilClinico perfil, int cuantas)
+    {
+        try { return modelos.Enfermedades(perfil, cuantas); }
         catch (Exception ex)
         {
             log.LogWarning("El modelo de predisposición no respondió correctamente ({TipoError}).", ex.GetType().Name);

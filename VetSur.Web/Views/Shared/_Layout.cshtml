@@ -1,6 +1,5 @@
 @{
     var ruta = Context.Request.Path.Value ?? "/";
-    var historias = Context.Request.Query["historias"] == "true" || ruta.StartsWith("/historias");
     var perfiles = User.IsInRole("Administrador");
     var nombre = User.Identity?.Name ?? "VetSur";
     var iniciales = string.Concat(nombre.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(2).Select(x => char.ToUpper(x[0])));
@@ -13,8 +12,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>@ViewData["Title"] · VetSur</title>
-    <link rel="stylesheet" href="/assets/app.css" />
-    <script src="/assets/app.js" defer></script>
+    <link rel="stylesheet" href="/assets/app.css?v=@VersionRecursos.Valor" />
+    <script src="/assets/app.js?v=@VersionRecursos.Valor" defer></script>
 </head>
 <body class="app-shell">
     <a class="skip" href="#contenido">Saltar al contenido</a>
@@ -27,15 +26,13 @@
         <nav class="navigation" aria-label="Menú principal">
             <a href="/" class="@Estilo("/")"><i class="ico dashboard"></i>Inicio / Panel</a>
             <a href="/propietarios" class="@Estilo("/propietarios")"><i class="ico people"></i>Propietarios</a>
-            <a href="/pacientes" class="@Estilo("/pacientes", !historias)"><i class="ico heart"></i>Pacientes</a>
             <a href="/agenda" class="@Estilo("/agenda")"><i class="ico calendar"></i>Agenda de citas</a>
-            <a href="/pacientes?historias=true" class="@(historias ? "nav-item current" : "nav-item")"><i class="ico clipboard"></i>Historias clínicas</a>
+            <a href="/historias" class="@Estilo("/historias")"><i class="ico clipboard"></i>Historias clínicas</a>
             <a href="/vacunas" class="@Estilo("/vacunas")"><i class="ico shield"></i>Vacunaciones</a>
             @if (perfiles)
             {
                 <div class="nav-label">Administración</div>
                 <a href="/reportes" class="@Estilo("/reportes")"><i class="ico graph"></i>Reportes</a>
-                <a href="/modelos" class="@Estilo("/modelos")"><i class="ico dashboard"></i>Modelos de ML</a>
                 <a href="/usuarios" class="@Estilo("/usuarios")"><i class="ico person"></i>Usuarios</a>
             }
         </nav>

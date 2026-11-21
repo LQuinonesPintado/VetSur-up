@@ -23,6 +23,26 @@ public sealed class RegistroService(IUnidadDeTrabajo datos, TimeProvider reloj)
     }
 
     public ValueTask<Propietario?> PropietarioAsync(int id) => Propietarios.BuscarAsync(id);
+
+    /// <summary>Propietarios con sus mascotas, para el listado del módulo.</summary>
+    public async Task<List<PropietarioResumen>> PropietariosConMascotasAsync(string? q, string? distrito)
+    {
+        var propietarios = await PropietariosAsync(q, distrito);
+        var ids = propietarios.Select(x => x.Id).ToList();
+        var mascotas = await Pacientes.Consulta.AsNoTracking().Include(x => x.Especie)
+            .Where(x => ids.Contains(x.PropietarioId)).OrderBy(x => x.Nombre).ToListAsync();
+        return propietarios.Select(p => new PropietarioResumen(p, mascotas.Where(m => m.PropietarioId == p.Id).ToList())).ToList();
+    }
+
+    /// <summary>Datos del propietario y todas sus mascotas, activas o dadas de baja.</summary>
+    public async Task<FichaPropietario?> FichaAsync(int id)
+    {
+        var propietario = await Propietarios.Consulta.AsNoTracking().SingleOrDefaultAsync(x => x.Id == id);
+        if (propietario is null) return null;
+        var mascotas = await Pacientes.Consulta.AsNoTracking().Include(x => x.Especie).Include(x => x.Raza)
+            .Where(x => x.PropietarioId == id).OrderBy(x => x.Estado).ThenBy(x => x.FechaRegistroUtc).ToListAsync();
+        return new FichaPropietario(propietario, mascotas);
+    }
     public ValueTask<Paciente?> PacienteAsync(int id) => Pacientes.BuscarAsync(id);
     public Task<List<Especie>> EspeciesAsync() => datos.Repositorio<Especie>().Consulta.AsNoTracking().OrderBy(x => x.Nombre).ToListAsync();
     public Task<List<Raza>> RazasAsync() => datos.Repositorio<Raza>().Consulta.AsNoTracking().OrderBy(x => x.Nombre).ToListAsync();
@@ -103,6 +123,8 @@ public sealed class RegistroService(IUnidadDeTrabajo datos, TimeProvider reloj)
         var nuevo = f.Id == 0;
         var p = nuevo ? new Paciente() : await Pacientes.BuscarAsync(f.Id)
             ?? throw new ReglaException("", "El paciente no existe.");
+        if (!nuevo && p.PropietarioId != f.PropietarioId)
+            throw new ReglaException("", "La mascota pertenece a otro propietario.");
         p.Nombre = nombre;
         p.EspecieId = f.EspecieId;
         p.RazaId = f.RazaId;
@@ -131,6 +153,7 @@ public sealed class RegistroService(IUnidadDeTrabajo datos, TimeProvider reloj)
         if (!Reglas.PuedeCambiarPaciente(p.Estado, destino))
             throw new ReglaException("", "El cambio de estado no está permitido.");
         p.Estado = destino;
+        p.FechaBajaUtc = destino == EstadoPaciente.Activo ? null : p.FechaBajaUtc ?? reloj.GetUtcNow().UtcDateTime;
         if (destino == EstadoPaciente.Fallecido)
         {
             var ahora = Reglas.HoraLima(reloj);

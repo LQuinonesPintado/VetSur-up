@@ -6,8 +6,31 @@ using VetSur.Web.Services;
 namespace VetSur.Web.Controllers;
 
 [Route("historias")]
-public sealed class HistoriaController(ClinicaService clinica, AgendaService agenda, TimeProvider reloj) : Controller
+public sealed class HistoriaController(ClinicaService clinica, AgendaService agenda, RegistroService registro, TimeProvider reloj) : Controller
 {
+    [HttpGet("")]
+    public async Task<IActionResult> Listado(string? q, int? especie, EstadoPaciente? estado)
+    {
+        ViewBag.Q = q;
+        ViewBag.Especie = especie;
+        ViewBag.Estado = estado;
+        ViewBag.Especies = await registro.EspeciesAsync();
+        return View(await registro.PacientesAsync(q, especie, estado));
+    }
+
+    [HttpPost("{id:int}/estado")]
+    public async Task<IActionResult> Estado(int id, EstadoPaciente destino)
+    {
+        try
+        {
+            if (!ModelState.IsValid) throw new ReglaException("", "Selecciona un estado válido.");
+            await registro.CambiarEstadoAsync(id, destino);
+            TempData["Ok"] = "Estado del paciente actualizado.";
+        }
+        catch (ReglaException ex) { TempData["Error"] = ex.Message; }
+        return RedirectToAction(nameof(Index), new { id });
+    }
+
     [HttpGet("{id:int}")]
     public async Task<IActionResult> Index(int id)
     {
@@ -15,7 +38,10 @@ public sealed class HistoriaController(ClinicaService clinica, AgendaService age
         if (historia is null) return NotFound();
         ViewBag.Hoy = Reglas.FechaLima(reloj);
         if (User.IsInRole("Veterinario") || User.IsInRole("Administrador"))
+        {
             ViewBag.Predisposicion = clinica.Predisposicion(historia);
+            ViewBag.Estacion = Services.Aprendizaje.Temporada.Estacion(Reglas.FechaLima(reloj).Month).ToLowerInvariant();
+        }
         return View(historia);
     }
 

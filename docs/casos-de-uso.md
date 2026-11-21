@@ -54,7 +54,7 @@ La matriz original enumera doce flujos del sistema y detalla CU-03, CU-05 y CU-0
 
 **Actor.** Personal autenticado en panel y administrador en reportes.
 **Entrada.** Sesión vigente. En reportes, un rango correcto y un criterio de agrupación.
-**Flujo.** Consultar citas y actividad del día, pacientes activos y refuerzos próximos. En Reportes elegir fechas y agrupar por especie, distrito, estado o veterinario.
+**Flujo.** Consultar citas y actividad del día, pacientes activos y refuerzos próximos. En Reportes elegir fechas para obtener tasas de asistencia, inasistencia, cancelación, reprogramación y confirmación; rotación de pacientes y carga por veterinario; el diagrama de Gantt de un día; la distribución por estado, veterinario, especie, distrito, día o franja horaria; y la proyección de inasistencias y de predisposición estacional. Opcionalmente exportar las citas en CSV.
 **Alternativa.** Informar períodos vacíos, fechas invertidas o criterios no válidos.
 **Salida.** Indicadores diarios y recuento por grupo. RF-16, RF-17.
 

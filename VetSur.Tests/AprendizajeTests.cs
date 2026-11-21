@@ -14,8 +14,8 @@ public sealed class ModelosEntrenados
 
 public sealed class AprendizajeTests(ModelosEntrenados entrenados) : IClassFixture<ModelosEntrenados>
 {
-    private static PerfilClinico Perfil(string especie, string? raza, double edad, double peso, int[]? antecedentes = null) =>
-        new(especie, raza, "Macho", false, edad, peso, antecedentes ?? new int[CategoriasClinicas.Cantidad]);
+    private static PerfilClinico Perfil(string especie, string? raza, double edad, double peso, int[]? antecedentes = null, int mes = 5) =>
+        new(especie, raza, "Macho", false, edad, peso, antecedentes ?? new int[CategoriasClinicas.Cantidad], mes);
 
     [Theory]
     [InlineData("Otitis externa bilateral", "Otitis")]
@@ -101,6 +101,24 @@ public sealed class AprendizajeTests(ModelosEntrenados entrenados) : IClassFixtu
         antecedentes[CategoriasClinicas.Indice("Ocular")] = 3;
         var con = Probabilidad(Perfil("Felino", "Mestizo", 6, 4.5, antecedentes), "Ocular");
         Assert.True(con > sin, $"con {con:P0}, sin {sin:P0}");
+    }
+
+    [Theory]
+    [InlineData(1, "Verano")]
+    [InlineData(3, "Verano")]
+    [InlineData(4, "Otoño")]
+    [InlineData(7, "Invierno")]
+    [InlineData(9, "Invierno")]
+    [InlineData(12, "Primavera")]
+    public void AsignaLaEstacionDeLima(int mes, string esperada) => Assert.Equal(esperada, Temporada.Estacion(mes));
+
+    [Fact]
+    public void LaEstacionOrientaLaPredisposicion()
+    {
+        var invierno = Perfil("Canino", "Mestizo", 5, 14, mes: 8);
+        var verano = Perfil("Canino", "Mestizo", 5, 14, mes: 2);
+        Assert.True(Probabilidad(invierno, "Respiratoria") > Probabilidad(verano, "Respiratoria") + 0.03);
+        Assert.True(Probabilidad(verano, "Dermatológica") > Probabilidad(invierno, "Dermatológica") + 0.03);
     }
 
     private double Probabilidad(PerfilClinico perfil, string categoria) =>

@@ -7,7 +7,7 @@
     var hoy = (DateOnly)ViewBag.Hoy;
     var pesos = Model.Atenciones.Take(6).Reverse().ToList();
 }
-<a class="back" href="/pacientes?historias=true"><i class="ico arrow-left"></i> Historias clínicas</a>
+<a class="back" href="/historias"><i class="ico arrow-left"></i> Historias clínicas</a>
 <section class="card inset history-head">
     <div class="identity">
         <span class="brand-mark patient-mark" aria-hidden="true"><span class="paw"></span></span>
@@ -19,13 +19,14 @@
             </p>
         </div>
         <div class="actions">
-            @if(!vet){<a class="button secondary" asp-controller="Pacientes" asp-action="Formulario" asp-route-id="@p.Id"><i class="ico pencil"></i> Editar paciente</a>}
+            <a class="button secondary" asp-controller="Propietarios" asp-action="Detalle" asp-route-id="@p.PropietarioId"><i class="ico people"></i> Ver propietario</a>
+            @if(!vet){<a class="button secondary" asp-controller="Propietarios" asp-action="Mascota" asp-route-propietario="@p.PropietarioId" asp-route-id="@p.Id"><i class="ico pencil"></i> Editar mascota</a>}
             @if(vet || admin){<a class="button secondary" asp-action="Ficha" asp-route-id="@p.Id"><i class="ico printer"></i> Imprimir ficha</a>}
             @if(vet && p.Estado != EstadoPaciente.Fallecido){<a class="button primary" asp-action="Atencion" asp-route-id="@p.Id"><i class="ico plus"></i> Nueva atención</a>}
         </div>
     </div>
     @if(p.Alergias is not null){<div class="notice danger clinical-alert"><i class="ico warning"></i><strong>Alerta clínica</strong><span>@p.Alergias</span></div>}
-    <dl class="detail owner-detail tint"><div><dt>Propietario titular</dt><dd>@p.Propietario.Nombre</dd></div><div><dt>Documento</dt><dd>@p.Propietario.TipoDocumento @p.Propietario.NumeroDocumento</dd></div><div><dt>Celular</dt><dd>@p.Propietario.Celular</dd></div><div><dt>Dirección</dt><dd>@p.Propietario.Direccion · @p.Propietario.Distrito</dd></div></dl>
+    <dl class="detail owner-detail tint"><div><dt>Propietario titular</dt><dd><a class="text-link" asp-controller="Propietarios" asp-action="Detalle" asp-route-id="@p.PropietarioId">@p.Propietario.Nombre</a></dd></div><div><dt>Documento</dt><dd>@p.Propietario.TipoDocumento @p.Propietario.NumeroDocumento</dd></div><div><dt>Celular</dt><dd>@p.Propietario.Celular</dd></div><div><dt>Dirección</dt><dd>@p.Propietario.Direccion · @p.Propietario.Distrito</dd></div></dl>
 </section>
 <nav class="tabs" aria-label="Secciones de la historia">
     <a href="#atenciones"><i class="ico clipboard"></i> Atenciones <span>@Model.Atenciones.Count</span></a><a href="#vacunas"><i class="ico shield"></i> Vacunaciones <span>@Model.Vacunas.Count</span></a><a href="#citas"><i class="ico calendar"></i> Citas <span>@Model.Citas.Count</span></a><a href="#evolucion"><i class="ico graph"></i> Evolución de peso</a>
@@ -76,7 +77,7 @@
         @if (ViewBag.Predisposicion is IReadOnlyList<Predisposicion> riesgos && riesgos.Count > 0)
         {
             <section id="predisposicion" class="card">
-                <div class="card-head tint"><div><h2><i class="ico graph"></i> Predisposición clínica</h2><p>Estimación de ML según especie, raza, edad, peso y antecedentes.</p></div><span class="ml-tag">ML</span></div>
+                <div class="card-head tint"><div><h2><i class="ico graph"></i> Predisposición clínica</h2><p>Estimación según especie, raza, edad, peso, antecedentes y estación (@ViewBag.Estacion).</p></div></div>
                 <ul class="entity-list ml-list">
                     @foreach (var r in riesgos)
                     {
@@ -106,7 +107,7 @@
         @if(p.Estado != EstadoPaciente.Fallecido)
         {
             <section class="card inset"><h2>Estado del paciente</h2>
-                <form asp-controller="Pacientes" asp-action="Estado" asp-route-id="@p.Id" method="post" class="state-form">
+                <form asp-action="Estado" asp-route-id="@p.Id" method="post" class="state-form">
                     <label><span>Nuevo estado</span><select name="destino" required><option value="">Selecciona un estado</option>@foreach(var e in Enum.GetValues<EstadoPaciente>().Where(x => x != p.Estado)){<option value="@e">@e</option>}</select></label>
                     <small>El estado Fallecido es definitivo y cancela sus citas futuras.</small>
                     <button class="button secondary" type="submit" data-confirm-state>Actualizar estado</button>

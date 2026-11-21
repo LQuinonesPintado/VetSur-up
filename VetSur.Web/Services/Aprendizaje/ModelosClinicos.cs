@@ -77,11 +77,13 @@ public sealed class ModelosClinicos
                 new InputOutputColumnPair("EspecieOh", nameof(FilaEnfermedad.Especie)),
                 new InputOutputColumnPair("RazaOh", nameof(FilaEnfermedad.Raza)),
                 new InputOutputColumnPair("SexoOh", nameof(FilaEnfermedad.Sexo)),
-                new InputOutputColumnPair("EtapaOh", nameof(FilaEnfermedad.Etapa))]))
+                new InputOutputColumnPair("EtapaOh", nameof(FilaEnfermedad.Etapa)),
+                new InputOutputColumnPair("EstacionOh", nameof(FilaEnfermedad.Estacion))]))
             .Append(ml.Transforms.Concatenate("Numericas", nameof(FilaEnfermedad.Esterilizado), nameof(FilaEnfermedad.Edad),
-                nameof(FilaEnfermedad.LogPeso), nameof(FilaEnfermedad.Historial), nameof(FilaEnfermedad.TotalAtenciones)))
+                nameof(FilaEnfermedad.LogPeso), nameof(FilaEnfermedad.Historial), nameof(FilaEnfermedad.TotalAtenciones),
+                nameof(FilaEnfermedad.MesSeno), nameof(FilaEnfermedad.MesCoseno)))
             .Append(ml.Transforms.NormalizeMeanVariance("Numericas"))
-            .Append(ml.Transforms.Concatenate("Features", "EspecieOh", "RazaOh", "SexoOh", "EtapaOh", "Numericas"))
+            .Append(ml.Transforms.Concatenate("Features", "EspecieOh", "RazaOh", "SexoOh", "EtapaOh", "EstacionOh", "Numericas"))
             .Append(ml.MulticlassClassification.Trainers.LbfgsMaximumEntropy("Label", "Features", nameof(FilaEnfermedad.Peso),
                 l2Regularization: 0.1f));
         var particionEnf = ml.Data.TrainTestSplit(datosEnf, 0.2, seed: Semilla);

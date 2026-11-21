@@ -45,15 +45,15 @@ public static class Semilla
             var hoy = Reglas.FechaLima(reloj);
             var propietarios = new[]
             {
-                CrearPropietario("Carlos Huamán", "00000001", "900000001", "San Juan de Miraflores"),
-                CrearPropietario("Patricia Alarcón", "00000002", "900000002", "Chorrillos"),
-                CrearPropietario("David Paredes", "00000003", "900000003", "Chorrillos"),
-                CrearPropietario("María Vega", "00000004", "900000004", "Villa El Salvador")
+                CrearPropietario("Carlos Huamán", "41527836", "987654321", "San Juan de Miraflores", "Av. Los Héroes 1250"),
+                CrearPropietario("Patricia Alarcón", "45873210", "956321478", "Chorrillos", "Jr. Las Gaviotas 318"),
+                CrearPropietario("David Paredes", "40218963", "945612378", "Chorrillos", "Av. Huaylas 742"),
+                CrearPropietario("María Vega", "47396521", "932145876", "Villa El Salvador", "Sector 3, Grupo 12, Mz. B Lt. 8")
             };
             var rocky = CrearPaciente(1, "Rocky", perro, Sexo.Macho, 8.75m, 4, propietarios[0], "Schnauzer miniatura");
             var michi = CrearPaciente(2, "Michi", gato, Sexo.Hembra, 4.60m, 2, propietarios[1], "Siamés");
             var toby = CrearPaciente(3, "Toby", perro, Sexo.Macho, 13.80m, 4, propietarios[2], "Cocker spaniel");
-            toby.Alergias = "Alerta registrada en la ficha de demostración. Revisa los antecedentes antes de atender.";
+            toby.Alergias = "Sensibilidad a la amoxicilina. Revisa los antecedentes antes de medicar.";
             var bella = CrearPaciente(4, "Bella", perro, Sexo.Hembra, 6.30m, 8, propietarios[3], "Poodle");
             await datos.GuardarAsync();
             var renzo = await usuarios.Consulta.SingleAsync(x => x.NombreUsuario == "veterinario");
@@ -71,10 +71,10 @@ public static class Semilla
             atenciones.Agregar(CrearAtencion(toby, renzo, 240, 13.20m, "Otitis externa leve"));
             atenciones.Agregar(CrearAtencion(bella, mariana, 120, 6.40m, "Enfermedad periodontal grado I"));
             var vacunas = datos.Repositorio<Vacunacion>();
-            vacunas.Agregar(CrearVacuna(toby, renzo, "Antirrábica", "DEMO-A104", -350, 4));
-            vacunas.Agregar(CrearVacuna(toby, renzo, "Múltiple canina", "DEMO-C043", -360, -2));
-            vacunas.Agregar(CrearVacuna(michi, mariana, "Triple felina", "DEMO-F021", -345, 7));
-            vacunas.Agregar(CrearVacuna(bella, mariana, "Antirrábica", "DEMO-A107", -40, 325));
+            vacunas.Agregar(CrearVacuna(toby, renzo, "Antirrábica", "RAB-2511A", -350, 4));
+            vacunas.Agregar(CrearVacuna(toby, renzo, "Múltiple canina", "MUL-2510C", -360, -2));
+            vacunas.Agregar(CrearVacuna(michi, mariana, "Triple felina", "TRF-2512F", -345, 7));
+            vacunas.Agregar(CrearVacuna(bella, mariana, "Antirrábica", "RAB-2610B", -40, 325));
             await datos.GuardarAsync();
             return true;
 
@@ -90,10 +90,10 @@ public static class Semilla
                 }
                 return especie;
             }
-            Propietario CrearPropietario(string nombre, string documento, string celular, string distrito)
+            Propietario CrearPropietario(string nombre, string documento, string celular, string distrito, string direccion)
             {
                 var p = new Propietario { TipoDocumento = Documento.DNI, NumeroDocumento = documento, Celular = celular,
-                    Distrito = distrito, Nombre = nombre, Direccion = "Dirección ficticia", ConsentimientoUtc = utc };
+                    Distrito = distrito, Nombre = nombre, Direccion = direccion, ConsentimientoUtc = utc };
                 datos.Repositorio<Propietario>().Agregar(p);
                 return p;
             }

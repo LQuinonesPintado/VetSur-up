@@ -1,16 +1,18 @@
 @model PacienteForm
 @{
-    var titulo = Model.Id == 0 ? "Registrar paciente" : "Editar paciente";
+    var titulo = Model.Id == 0 ? "Registrar mascota" : "Editar mascota";
     ViewData["Title"] = titulo;
+    var dueño = (Propietario)ViewBag.Propietario;
 }
-<a class="back" href="/pacientes"><i class="ico arrow-left"></i> Pacientes</a>
-<section class="page-head"><div><h1>@titulo</h1><p>Identificación, propietario y alertas de la mascota.</p></div></section>
-<form asp-action="Guardar" method="post" class="card form-card">
+<a class="back" asp-action="Detalle" asp-route-id="@dueño.Id"><i class="ico arrow-left"></i> @dueño.Nombre</a>
+<section class="page-head"><div><h1>@titulo</h1><p>Identificación y alertas de la mascota de <strong>@dueño.Nombre</strong> (@dueño.TipoDocumento @dueño.NumeroDocumento).</p></div></section>
+<form asp-action="GuardarMascota" method="post" class="card form-card">
     <input asp-for="Id" type="hidden" />
+    <input asp-for="PropietarioId" type="hidden" />
     <div asp-validation-summary="ModelOnly" class="validation" role="alert"></div>
     <div class="form-grid">
-        <label><span>Nombre del paciente <b>*</b></span><input asp-for="Nombre" required /><span asp-validation-for="Nombre"></span></label>
-        <label><span>Propietario <b>*</b></span><select asp-for="PropietarioId" required><option value="">Selecciona un propietario</option>@foreach(var p in (List<Propietario>)ViewBag.Propietarios){<option value="@p.Id">@p.Nombre · @p.NumeroDocumento</option>}</select><span asp-validation-for="PropietarioId"></span></label>
+        <label><span>Nombre de la mascota <b>*</b></span><input asp-for="Nombre" required /><span asp-validation-for="Nombre"></span></label>
+        <label><span>Propietario</span><input value="@dueño.Nombre" readonly aria-label="Propietario" /></label>
         <label><span>Especie <b>*</b></span><select asp-for="EspecieId" data-species required><option value="">Selecciona una especie</option>@foreach(var e in (List<Especie>)ViewBag.Especies){<option value="@e.Id">@e.Nombre</option>}</select><span asp-validation-for="EspecieId"></span></label>
         <label><span>Raza</span><select asp-for="RazaId" data-breed><option value="">Sin especificar</option>@foreach(var r in (List<Raza>)ViewBag.Razas){<option value="@r.Id" data-species-id="@r.EspecieId">@r.Nombre</option>}</select><span asp-validation-for="RazaId"></span></label>
         <label><span>Sexo <b>*</b></span><select asp-for="Sexo" asp-items="Html.GetEnumSelectList<Sexo>()"></select><span asp-validation-for="Sexo"></span></label>
@@ -21,5 +23,5 @@
         <label class="checkline"><input asp-for="Esterilizado" type="checkbox" /><span>Esterilizado</span></label>
         <label class="wide"><span>Alergias y alertas</span><textarea asp-for="Alergias" rows="3"></textarea><span asp-validation-for="Alergias"></span></label>
     </div>
-    <div class="form-actions"><a class="button secondary" href="/pacientes">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar paciente</button></div>
+    <div class="form-actions"><a class="button secondary" asp-action="Detalle" asp-route-id="@dueño.Id">Volver</a><button class="button primary" type="submit"><i class="ico check"></i> Guardar mascota</button></div>
 </form>

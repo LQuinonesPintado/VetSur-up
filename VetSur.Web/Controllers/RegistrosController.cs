@@ -6,14 +6,21 @@ using VetSur.Web.Services;
 namespace VetSur.Web.Controllers;
 
 [Route("propietarios")]
-public sealed class PropietariosController(RegistroService registro) : Controller
+public sealed class PropietariosController(RegistroService registro, TimeProvider reloj) : Controller
 {
     [HttpGet("")]
     public async Task<IActionResult> Index(string? q, string? distrito)
     {
         ViewBag.Q = q;
         ViewBag.Distrito = distrito;
-        return View(await registro.PropietariosAsync(q, distrito));
+        return View(await registro.PropietariosConMascotasAsync(q, distrito));
+    }
+
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> Detalle(int id)
+    {
+        var ficha = await registro.FichaAsync(id);
+        return ficha is null ? NotFound() : View(ficha);
     }
 
     [Authorize(Roles = Permisos.Recepcion), HttpGet("formulario/{id:int?}")]
@@ -33,37 +40,23 @@ public sealed class PropietariosController(RegistroService registro) : Controlle
         {
             try
             {
-                await registro.GuardarPropietarioAsync(form);
-                TempData["Ok"] = "Propietario guardado.";
-                return RedirectToAction(nameof(Index), new { q = form.NumeroDocumento.Trim() });
+                var id = await registro.GuardarPropietarioAsync(form);
+                TempData["Ok"] = form.Id == 0 ? "Propietario registrado. Ahora registra sus mascotas." : "Propietario guardado.";
+                return RedirectToAction(nameof(Detalle), new { id });
             }
             catch (ReglaException ex) { ModelState.AddModelError(ex.Campo, ex.Message); }
         }
         return View("Formulario", form);
     }
-}
 
-[Route("pacientes")]
-public sealed class PacientesController(RegistroService registro, TimeProvider reloj) : Controller
-{
-    [HttpGet("")]
-    public async Task<IActionResult> Index(string? q, int? especie, EstadoPaciente? estado, bool historias = false)
+    /// <summary>Las mascotas se registran siempre desde la ficha de su propietario.</summary>
+    [Authorize(Roles = Permisos.Recepcion), HttpGet("{propietario:int}/mascotas/formulario/{id:int?}")]
+    public async Task<IActionResult> Mascota(int propietario, int id)
     {
-        ViewBag.Q = q;
-        ViewBag.Especie = especie;
-        ViewBag.Estado = estado;
-        ViewBag.Historias = historias;
-        ViewBag.Especies = await registro.EspeciesAsync();
-        return View(await registro.PacientesAsync(q, especie, estado));
-    }
-
-    [Authorize(Roles = Permisos.Recepcion), HttpGet("formulario/{id:int?}")]
-    public async Task<IActionResult> Formulario(int id, int? propietario)
-    {
-        if (id == 0) return await MostrarFormularioAsync(new PacienteForm { PropietarioId = propietario ?? 0 });
+        if (id == 0) return await MostrarMascotaAsync(new PacienteForm { PropietarioId = propietario });
         var p = await registro.PacienteAsync(id);
-        if (p is null) return NotFound();
-        return await MostrarFormularioAsync(new PacienteForm
+        if (p is null || p.PropietarioId != propietario) return NotFound();
+        return await MostrarMascotaAsync(new PacienteForm
         {
             Id = id, Nombre = p.Nombre, EspecieId = p.EspecieId, RazaId = p.RazaId, Sexo = p.Sexo,
             FechaNacimiento = p.FechaNacimiento, PesoKg = p.PesoKg, Color = p.Color, Microchip = p.Microchip,
@@ -71,41 +64,30 @@ public sealed class PacientesController(RegistroService registro, TimeProvider r
         });
     }
 
-    [Authorize(Roles = Permisos.Recepcion), HttpPost("guardar")]
-    public async Task<IActionResult> Guardar(PacienteForm form)
+    [Authorize(Roles = Permisos.Recepcion), HttpPost("mascotas/guardar")]
+    public async Task<IActionResult> GuardarMascota(PacienteForm form)
     {
         if (ModelState.IsValid)
         {
             try
             {
-                var id = await registro.GuardarPacienteAsync(form);
-                TempData["Ok"] = "Paciente guardado.";
-                return RedirectToAction("Index", "Historia", new { id });
+                await registro.GuardarPacienteAsync(form);
+                TempData["Ok"] = form.Id == 0 ? "Mascota registrada." : "Datos de la mascota actualizados.";
+                return RedirectToAction(nameof(Detalle), new { id = form.PropietarioId });
             }
             catch (ReglaException ex) { ModelState.AddModelError(ex.Campo, ex.Message); }
         }
-        return await MostrarFormularioAsync(form);
+        return await MostrarMascotaAsync(form);
     }
 
-    [HttpPost("{id:int}/estado")]
-    public async Task<IActionResult> Estado(int id, EstadoPaciente destino)
+    private async Task<IActionResult> MostrarMascotaAsync(PacienteForm form)
     {
-        try
-        {
-            if (!ModelState.IsValid) throw new ReglaException("", "Selecciona un estado válido.");
-            await registro.CambiarEstadoAsync(id, destino);
-            TempData["Ok"] = "Estado del paciente actualizado.";
-        }
-        catch (ReglaException ex) { TempData["Error"] = ex.Message; }
-        return RedirectToAction("Index", "Historia", new { id });
-    }
-
-    private async Task<IActionResult> MostrarFormularioAsync(PacienteForm form)
-    {
-        ViewBag.Propietarios = await registro.PropietariosAsync();
+        var propietario = await registro.PropietarioAsync(form.PropietarioId);
+        if (propietario is null) return NotFound();
+        ViewBag.Propietario = propietario;
         ViewBag.Especies = await registro.EspeciesAsync();
         ViewBag.Razas = await registro.RazasAsync();
         ViewBag.Hoy = Reglas.FechaLima(reloj);
-        return View("Formulario", form);
+        return View("Mascota", form);
     }
 }

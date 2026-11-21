@@ -64,7 +64,7 @@
                 {
                     var nivel = AgendaService.NivelRiesgo(riesgo);
                     <div class="ml-risk" aria-label="Predicción de inasistencia">
-                        <div class="inline"><span class="ml-tag"><i class="ico graph"></i> ML</span><strong>Probabilidad estimada de inasistencia: @riesgo.ToString("P0").</strong><span class="pill riesgo-@nivel.ToLowerInvariant()">Riesgo @nivel.ToLowerInvariant()</span></div>
+                        <div class="inline"><strong>Probabilidad estimada de inasistencia: @riesgo.ToString("P0").</strong><span class="pill riesgo-@nivel.ToLowerInvariant()">Riesgo @nivel.ToLowerInvariant()</span></div>
                         <meter min="0" max="1" low="0.2" high="0.4" optimum="0" value="@riesgo.ToString(System.Globalization.CultureInfo.InvariantCulture)"></meter>
                         <small>@(nivel == "Bajo" ? "Seguimiento habitual." : c.ConfirmadaUtc.HasValue ? "Conviene un recordatorio el día previo." : "Conviene contactar al propietario para confirmar el turno.") La decisión corresponde al personal.</small>
                     </div>

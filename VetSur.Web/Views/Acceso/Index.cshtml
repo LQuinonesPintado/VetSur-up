@@ -6,8 +6,8 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Iniciar sesión · VetSur</title>
-    <link rel="stylesheet" href="/assets/app.css" />
-    <script src="/assets/app.js" defer></script>
+    <link rel="stylesheet" href="/assets/app.css?v=@VersionRecursos.Valor" />
+    <script src="/assets/app.js?v=@VersionRecursos.Valor" defer></script>
 </head>
 <body class="login-body">
     <main class="login-card">
@@ -28,14 +28,6 @@
             <div class="input-icon"><i class="ico lock"></i><input asp-for="Clave" type="password" autocomplete="current-password" placeholder="Ingresa tu contraseña" required /><button type="button" class="icon-button show-password" data-password aria-label="Mostrar contraseña" aria-pressed="false"><i class="ico eye"></i></button></div>
             <button class="button primary full" type="submit">Ingresar <i class="ico arrow-right"></i></button>
         </form>
-        @if (ViewBag.Demo == true)
-        {
-            <details class="demo-access">
-                <summary>Credenciales de demostración</summary>
-                <p>Administración: <code>admin</code><br />Recepción: <code>recepcion</code><br />Consulta: <code>veterinario</code> o <code>veterinaria</code></p>
-                <p>Contraseña común: <code>VetSurDemo!2026</code></p>
-            </details>
-        }
     </main>
 </body>
 </html>
