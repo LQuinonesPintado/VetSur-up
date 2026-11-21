@@ -110,7 +110,7 @@ public static class Semilla
                     Estado = estado, CreadaUtc = utc.AddDays(-3), ConfirmadaUtc = estado == EstadoCita.Confirmada ? utc.AddDays(-1) : null };
             Atencion CrearAtencion(Paciente p, Usuario vet, int dias, decimal peso, string diagnostico) =>
                 new() { PacienteId = p.Id, VeterinarioId = vet.Id, FechaUtc = utc.AddDays(-dias), PesoKg = peso,
-                    Temperatura = 38.6m, Anamnesis = "Consulta de control. Datos sintéticos para demostración.",
+                    Temperatura = 38.6m, Anamnesis = "Consulta de control.",
                     Diagnostico = diagnostico, Tratamiento = "Seguimiento clínico." };
             Vacunacion CrearVacuna(Paciente p, Usuario vet, string nombre, string lote, int aplicada, int proxima) =>
                 new() { PacienteId = p.Id, VeterinarioId = vet.Id, Nombre = nombre, Lote = lote,
