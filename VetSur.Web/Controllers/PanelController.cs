@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VetSur.Web.Models;
 using VetSur.Web.Services;
+using VetSur.Web.Services.Aprendizaje;
 
 namespace VetSur.Web.Controllers;
 
@@ -26,6 +27,17 @@ public sealed class PanelController(PanelService panel, TimeProvider reloj) : Co
             ModelState.AddModelError(ex.Campo, ex.Message);
             return View(new Reporte(inicio, fin, agrupar, []));
         }
+    }
+
+    [Authorize(Roles = Permisos.Administracion), HttpGet("/modelos")]
+    public IActionResult Modelos([FromServices] ModelosClinicos modelos) => View(modelos.Resumen);
+
+    [Authorize(Roles = Permisos.Administracion), HttpPost("/modelos/reentrenar")]
+    public async Task<IActionResult> Reentrenar([FromServices] EntrenadorModelos entrenador)
+    {
+        var resumen = await entrenador.EntrenarAsync(HttpContext.RequestAborted);
+        TempData["Ok"] = $"Modelos reentrenados con {resumen.Inasistencia.Reales} citas y {resumen.Enfermedad.Reales} atenciones de la clínica.";
+        return RedirectToAction(nameof(Modelos));
     }
 }
 

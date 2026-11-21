@@ -27,6 +27,7 @@ public static class Semilla
                 usuarios.Agregar(Cuenta("veterinaria", "Mariana Vidal", Rol.Veterinario, clave));
             }
 
+            var razasPorNombre = new Dictionary<string, Raza>();
             var perro = CrearEspecie("Canino", "Mestizo", "Schnauzer miniatura", "Cocker spaniel", "Labrador", "Poodle", "Rottweiler");
             var gato = CrearEspecie("Felino", "Mestizo", "Común europeo", "Siamés", "Persa");
             CrearEspecie("Conejo", "Enano", "Belier");
@@ -49,11 +50,11 @@ public static class Semilla
                 CrearPropietario("David Paredes", "00000003", "900000003", "Chorrillos"),
                 CrearPropietario("María Vega", "00000004", "900000004", "Villa El Salvador")
             };
-            var rocky = CrearPaciente(1, "Rocky", perro, Sexo.Macho, 8.75m, 4, propietarios[0]);
-            var michi = CrearPaciente(2, "Michi", gato, Sexo.Hembra, 4.60m, 2, propietarios[1]);
-            var toby = CrearPaciente(3, "Toby", perro, Sexo.Macho, 13.80m, 4, propietarios[2]);
+            var rocky = CrearPaciente(1, "Rocky", perro, Sexo.Macho, 8.75m, 4, propietarios[0], "Schnauzer miniatura");
+            var michi = CrearPaciente(2, "Michi", gato, Sexo.Hembra, 4.60m, 2, propietarios[1], "Siamés");
+            var toby = CrearPaciente(3, "Toby", perro, Sexo.Macho, 13.80m, 4, propietarios[2], "Cocker spaniel");
             toby.Alergias = "Alerta registrada en la ficha de demostración. Revisa los antecedentes antes de atender.";
-            var bella = CrearPaciente(4, "Bella", perro, Sexo.Hembra, 6.30m, 8, propietarios[3]);
+            var bella = CrearPaciente(4, "Bella", perro, Sexo.Hembra, 6.30m, 8, propietarios[3], "Poodle");
             await datos.GuardarAsync();
             var renzo = await usuarios.Consulta.SingleAsync(x => x.NombreUsuario == "veterinario");
             var mariana = await usuarios.Consulta.SingleAsync(x => x.NombreUsuario == "veterinaria");
@@ -67,6 +68,8 @@ public static class Semilla
             atenciones.Agregar(CrearAtencion(toby, renzo, 32, 13.80m, "Control preventivo"));
             atenciones.Agregar(CrearAtencion(toby, mariana, 85, 13.60m, "Revisión anual"));
             atenciones.Agregar(CrearAtencion(toby, renzo, 167, 13.40m, "Control de peso"));
+            atenciones.Agregar(CrearAtencion(toby, renzo, 240, 13.20m, "Otitis externa leve"));
+            atenciones.Agregar(CrearAtencion(bella, mariana, 120, 6.40m, "Enfermedad periodontal grado I"));
             var vacunas = datos.Repositorio<Vacunacion>();
             vacunas.Agregar(CrearVacuna(toby, renzo, "Antirrábica", "DEMO-A104", -350, 4));
             vacunas.Agregar(CrearVacuna(toby, renzo, "Múltiple canina", "DEMO-C043", -360, -2));
@@ -79,7 +82,12 @@ public static class Semilla
             {
                 var especie = new Especie { Nombre = nombre };
                 datos.Repositorio<Especie>().Agregar(especie);
-                foreach (var raza in razas) datos.Repositorio<Raza>().Agregar(new Raza { Nombre = raza, Especie = especie });
+                foreach (var raza in razas)
+                {
+                    var r = new Raza { Nombre = raza, Especie = especie };
+                    razasPorNombre[nombre + "|" + raza] = r;
+                    datos.Repositorio<Raza>().Agregar(r);
+                }
                 return especie;
             }
             Propietario CrearPropietario(string nombre, string documento, string celular, string distrito)
@@ -89,9 +97,10 @@ public static class Semilla
                 datos.Repositorio<Propietario>().Agregar(p);
                 return p;
             }
-            Paciente CrearPaciente(int numero, string nombre, Especie especie, Sexo sexo, decimal peso, int edad, Propietario dueño)
+            Paciente CrearPaciente(int numero, string nombre, Especie especie, Sexo sexo, decimal peso, int edad, Propietario dueño, string raza)
             {
                 var p = new Paciente { NumeroHistoria = numero, CodigoHistoria = $"HC-{numero:D6}", Nombre = nombre, Especie = especie,
+                    Raza = razasPorNombre[especie.Nombre + "|" + raza],
                     Sexo = sexo, FechaNacimiento = hoy.AddYears(-edad), PesoKg = peso, Propietario = dueño, FechaRegistroUtc = utc.AddDays(-365) };
                 datos.Repositorio<Paciente>().Agregar(p);
                 return p;

@@ -1,21 +1,44 @@
-# Predicción de inasistencia en la segunda entrega
+# Aprendizaje automático en la segunda entrega
 
-El objetivo propuesto es ordenar el seguimiento de turnos confirmados y programados por probabilidad de inasistencia. El personal conserva la decisión sobre contacto, agenda y atención. El primer incremento ejecuta `SinModeloDeRiesgo` y retorna `null`. La agenda omite el indicador cuando el adaptador no entrega un valor entre 0 y 1.
+La segunda entrega incorpora dos modelos de ML.NET (`Microsoft.ML` 3.0.1) que se entrenan en memoria al iniciar el servidor y se pueden reentrenar desde **Administración → Modelos de ML** (`/modelos`). Ambos son indicadores de apoyo: no bloquean citas, no cambian estados y no sustituyen el criterio del personal ni el diagnóstico veterinario. Si el entrenamiento falla o aún no termina, la agenda y la historia siguen operativas y omiten los indicadores.
 
-## Contrato e integración
+## 1. Probabilidad de inasistencia a una cita
 
-- `IRiesgoInasistencia.EstimarAsync` recibe `DatosRiesgoInasistencia` y devuelve una probabilidad opcional. `AgendaService` lo invoca al consultar el detalle futuro de una cita abierta.
-- Los campos son día de la semana, hora de Lima, horas entre la creación y el turno, indicador de confirmación e indicador de que proviene de una reprogramación.
-- `Cita` conserva fecha programada, creación, confirmación, cierre y vínculo con el turno previo. Los horarios de agenda se guardan en hora de Lima y las marcas de eventos en UTC. Un turno reprogramado conserva su cierre anterior.
-- Un adaptador de segunda entrega podrá cargar el modelo en el mismo proceso o consultar un servicio interno con un tiempo de espera limitado. Sustituir su registro en `Program.cs`. Ante modelo ausente, incompatible o fuera de servicio, devolver `null` y conservar la agenda operativa.
-- La fecha y el momento de observación para la evaluación se fijarán antes de preparar el conjunto. Si se decide puntuar a 24 horas, reproducir el mismo corte al entrenar y al inferir. Incluir la confirmación únicamente cuando `ConfirmadaUtc` sea anterior al corte y conservar las citas ya creadas en ese instante.
+- **Algoritmo:** regresión logística binaria (L-BFGS, regularización L2), con salida de probabilidad calibrada.
+- **Variables (`DatosRiesgoInasistencia`):** día de la semana, hora de Lima, horas de antelación entre la creación y el turno, confirmación, procedencia de una reprogramación y, como nuevo atributo, las citas cerradas e inasistencias previas del mismo paciente. Día y hora se codifican one-hot; las numéricas se estandarizan.
+- **Etiqueta:** `Inasistencia` positiva y `Atendida` negativa. Se excluyen canceladas, reprogramadas y abiertas. En el historial real la confirmación solo cuenta si ocurrió antes del turno.
+- **Integración:** `ModeloDeRiesgoML` reemplaza a `SinModeloDeRiesgo` como `IRiesgoInasistencia` en `Program.cs`. `AgendaService.RiesgosAsync` puntúa en lote las citas futuras abiertas del día. La agenda muestra el porcentaje en cada turno y, en el detalle, el nivel (bajo < 20 %, medio 20–40 %, alto ≥ 40 %) con una sugerencia de seguimiento.
 
-## Preparación y evaluación
+## 2. Predisposición a enfermedades según raza e historial clínico
 
-1. Acordar propósito, custodia y ventana de observación con el responsable de los datos. Extraer únicamente los cinco atributos, etiqueta y campos mínimos para validar temporalmente el conjunto. Excluir identificadores, contacto, motivos, diagnósticos y texto libre.
-2. Etiquetar `Inasistencia` como positiva y `Atendida` como negativa. Excluir canceladas, reprogramadas y abiertas. Depurar inconsistencias de fecha, revisar el cierre manual y documentar el sesgo de selección.
-3. Separar entrenamiento y evaluación cronológicamente. Evitar que versiones del mismo turno crucen particiones. Mantener fuera del conjunto de entrenamiento los datos ficticios.
-4. Comparar con la proporción histórica y una regresión logística. Revisar precisión, exhaustividad, PR-AUC y calibración. Evaluar el umbral en función de la capacidad real de seguimiento y documentar variaciones por grupo cuando haya muestra suficiente.
-5. Registrar versión del conjunto y modelo, resultados y umbral. Validar casos de caída, respuestas inválidas y tiempos de espera. Si el indicador resulta útil en piloto, exponer la probabilidad como ayuda de seguimiento sin bloquear ni cancelar citas.
+- **Algoritmo:** regresión logística multinomial (máxima entropía, L-BFGS) sobre diez grupos de enfermedad: dermatológica, otitis, gastrointestinal, articular, dental, cardíaca, urinaria y renal, endocrina y metabólica, respiratoria y ocular.
+- **Variables (`PerfilClinico`):** especie, raza (combinada con la especie), sexo, esterilización, edad, etapa de vida según la especie, peso (logaritmo) y número de antecedentes por grupo en la historia clínica.
+- **Etiqueta:** el diagnóstico de texto libre de cada atención se asigna a un grupo con `CategoriasClinicas.Clasificar` (palabras clave normalizadas, sin tildes). Las consultas de control sin enfermedad no se usan. Cada atención aporta una fila con los antecedentes registrados *antes* de ella.
+- **Integración:** `ClinicaService.Predisposicion` arma el perfil del paciente y la historia clínica muestra a veterinarios y administración los tres grupos más probables, con su probabilidad y los antecedentes que la sustentan.
 
-El repositorio de esta entrega contiene el contrato, la integración del adaptador nulo y las marcas necesarias en SQL Server. La recolección de datos, el entrenamiento y la evaluación corresponden al segundo entregable.
+## Datos de entrenamiento
+
+La clínica aún no tiene volumen histórico suficiente, por lo que el entrenamiento combina:
+
+1. **Conjunto de referencia sintético y reproducible** (`DatosSinteticos`, semilla 2026): 4 000 citas y 5 000 perfiles. Reproduce tendencias descritas en la literatura veterinaria, por ejemplo otitis en cocker spaniel, displasia en labrador y rottweiler, pancreatitis y urolitiasis en schnauzer miniatura, enfermedad dental en poodle y conejos, o problemas urinarios y oculares en persas. Las proporciones son ilustrativas.
+2. **Historial real del catálogo SQL Server:** citas cerradas y atenciones con diagnóstico clasificable. Cada fila real pesa 3 veces más que una sintética, así que el historial de la clínica domina conforme crece.
+
+No se extraen identificadores, datos de contacto, motivos ni texto libre distinto del diagnóstico usado para la etiqueta.
+
+## Evaluación
+
+Cada entrenamiento reserva el 20 % de las filas para evaluar y luego ajusta el modelo publicado con todos los datos. La página `/modelos` muestra:
+
+| Modelo | Métricas |
+| --- | --- |
+| Inasistencia | tasa base, AUC ROC, AUC precisión-exhaustividad, F1 con umbral 0.5, log-loss y su reducción frente a la tasa base |
+| Predisposición | exactitud micro y macro, acierto entre las 3 primeras, log-loss y su reducción frente a la distribución base |
+
+Referencia con el conjunto sintético: AUC ≈ 0.70 para inasistencia y acierto top-3 ≈ 63 % para predisposición (10 grupos; el azar sería 30 %). `VetSur.Tests/AprendizajeTests.cs` verifica el clasificador de diagnósticos, la reproducibilidad de los datos, que ambos modelos superan su línea base y que el comportamiento es coherente: la confirmación reduce el riesgo, la raza orienta la predisposición y los antecedentes aumentan la recurrencia.
+
+## Antes de un uso clínico real
+
+- Acordar propósito, custodia y ventana de observación con el responsable de los datos.
+- Validar solo con datos de la clínica, con partición cronológica, y revisar la calibración y las variaciones por especie o grupo cuando haya muestra suficiente.
+- Ajustar el umbral de riesgo a la capacidad real de seguimiento de recepción.
+- Revisar con el equipo veterinario el catálogo de grupos y las palabras clave del clasificador de diagnósticos.

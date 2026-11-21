@@ -16,9 +16,9 @@ public sealed class AgendaController(AgendaService agenda, RegistroService regis
         var actual = citas.FirstOrDefault(x => x.Id == seleccion) ?? citas.FirstOrDefault();
         var vet = veterinario ?? actual?.VeterinarioId;
         var libres = vet is int id ? await agenda.HorariosAsync(id, dia) : [];
-        var riesgo = actual is null ? null : await agenda.RiesgoAsync(actual, HttpContext.RequestAborted);
+        var riesgos = await agenda.RiesgosAsync(citas, HttpContext.RequestAborted);
         ViewBag.Ahora = Reglas.HoraLima(reloj);
-        return View(new AgendaDia(dia, veterinario, estado, await agenda.VeterinariosAsync(false), citas, actual, libres, riesgo));
+        return View(new AgendaDia(dia, veterinario, estado, await agenda.VeterinariosAsync(false), citas, actual, libres, riesgos));
     }
 
     [Authorize(Roles = Permisos.Recepcion), HttpGet("formulario")]
