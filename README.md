@@ -33,7 +33,7 @@ dotnet publish VetSur.Web -c Release -r win-x64 --self-contained true -p:Publish
 | --- | --- |
 | CU-01 Acceder y administrar cuentas | Acceso y Usuarios |
 | CU-02 Gestionar propietarios | Propietarios |
-| CU-03 Gestionar pacientes | Pacientes y estado en la historia |
+| CU-03 Gestionar pacientes | Propietarios → ficha del propietario → mascotas; estado en la historia |
 | CU-04 Gestionar la agenda | Agenda de citas |
 | CU-05 Registrar actividad clínica | Nueva atención y Registrar vacuna |
 | CU-06 Consultar la historia clínica | Historias clínicas |
@@ -56,7 +56,7 @@ Recepción y administración mantienen propietarios, pacientes y agenda. Solo el
 
 `Controllers` y `Views` forman la presentación MVC. `Services` conserva las reglas, autorización de negocio y orquestación. `Data` concentra el contexto, Repository y Unit of Work. La agenda evita cruces concurrentes mediante un bloqueo transaccional; la atención y la reprogramación confirman los cambios relacionados en una sola transacción.
 
-La segunda entrega agrega aprendizaje automático con ML.NET: la agenda estima la **probabilidad de inasistencia** de cada cita futura abierta y la historia clínica muestra la **predisposición del paciente a grupos de enfermedad** según especie, raza, edad, peso y antecedentes. Administración consulta las métricas y reentrena los modelos en **Modelos de ML**. Los detalles, los datos y la evaluación están en [segunda-entrega-ml.md](docs/segunda-entrega-ml.md). El informe registra las verificaciones ejecutadas y las que requieren un entorno de aceptación.
+La segunda entrega agrega aprendizaje automático con ML.NET: la agenda estima la **probabilidad de inasistencia** de cada cita futura abierta y la historia clínica muestra la **predisposición del paciente a grupos de enfermedad** según especie, raza, edad, peso y antecedentes. La predisposición también considera el **mes y la estación** de la consulta. Los modelos se entrenan al iniciar el servidor y se actualizan cada 24 horas con el historial de la clínica. **Reportes** reúne tasas de atención, rotación de pacientes, carga por veterinario, un diagrama de Gantt de la atención diaria, la proyección de inasistencias y la predisposición estacional, y exporta las citas del período en CSV. Los detalles, los datos y la evaluación están en [segunda-entrega-ml.md](docs/segunda-entrega-ml.md). El informe registra las verificaciones ejecutadas y las que requieren un entorno de aceptación.
 
 Los pictogramas de la interfaz provienen de Bootstrap Icons. Su licencia MIT está en `docs/LICENSE-bootstrap-icons.txt`.
 

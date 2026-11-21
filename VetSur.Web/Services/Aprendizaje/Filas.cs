@@ -34,9 +34,21 @@ public sealed class PrediccionInasistencia
     public float Probability { get; set; }
 }
 
-/// <summary>Perfil clínico de un paciente en el momento de la predicción.</summary>
+/// <summary>Perfil clínico de un paciente en el momento de la predicción. <paramref name="Mes"/> es el mes de la consulta (1–12).</summary>
 public sealed record PerfilClinico(string Especie, string? Raza, string Sexo, bool Esterilizado, double? EdadAnios,
-    double PesoKg, int[] Antecedentes);
+    double PesoKg, int[] Antecedentes, int Mes);
+
+/// <summary>Estaciones de Lima (hemisferio sur) agrupadas por mes calendario.</summary>
+public static class Temporada
+{
+    public static readonly string[] Estaciones = ["Verano", "Otoño", "Invierno", "Primavera"];
+
+    /// <summary>Enero–marzo verano, abril–junio otoño, julio–setiembre invierno y octubre–diciembre primavera.</summary>
+    public static string Estacion(int mes) => mes is >= 1 and <= 12 ? Estaciones[(mes - 1) / 3] : "Sin dato";
+
+    /// <summary>Mes representativo de cada estación, usado para comparar estaciones con el mismo perfil.</summary>
+    public static int MesCentral(string estacion) => Array.IndexOf(Estaciones, estacion) * 3 + 2;
+}
 
 /// <summary>Fila de entrenamiento e inferencia del modelo de predisposición a enfermedades.</summary>
 public sealed class FilaEnfermedad
@@ -47,6 +59,10 @@ public sealed class FilaEnfermedad
     public string Raza { get; set; } = "";
     public string Sexo { get; set; } = "";
     public string Etapa { get; set; } = "";
+    public string Estacion { get; set; } = "";
+    /// <summary>Codificación cíclica del mes: diciembre y enero quedan cerca.</summary>
+    public float MesSeno { get; set; }
+    public float MesCoseno { get; set; }
     public float Esterilizado { get; set; }
     public float Edad { get; set; }
     public float LogPeso { get; set; }
@@ -65,6 +81,9 @@ public sealed class FilaEnfermedad
             Raza = p.Especie + "|" + (string.IsNullOrWhiteSpace(p.Raza) ? "Sin raza" : p.Raza),
             Sexo = p.Sexo,
             Etapa = EtapaDeVida(p.Especie, p.EdadAnios),
+            Estacion = Temporada.Estacion(p.Mes),
+            MesSeno = (float)Math.Sin(2 * Math.PI * (p.Mes - 1) / 12),
+            MesCoseno = (float)Math.Cos(2 * Math.PI * (p.Mes - 1) / 12),
             Esterilizado = p.Esterilizado ? 1 : 0,
             Edad = (float)(p.EdadAnios ?? 4),
             LogPeso = (float)Math.Log(Math.Max(0.01, p.PesoKg)),

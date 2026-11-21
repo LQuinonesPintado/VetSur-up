@@ -1,21 +1,287 @@
 @model Reporte
+@using System.Globalization
 @{
     ViewData["Title"] = "Reportes";
+    var inv = CultureInfo.InvariantCulture;
+    string P(double x) => double.IsFinite(x) ? x.ToString("P1") : "—";
+    string N(double x) => x.ToString("0.#", inv);
+    var desde = Model.Desde.ToString("yyyy-MM-dd");
+    var hasta = Model.Hasta.ToString("yyyy-MM-dd");
+    var t = Model.Tasas;
+    var r = Model.Rotacion;
+    var ml = Model.Prediccion;
 }
-<section class="page-head"><div><h1>Reportes de gestión</h1><p>Recuento de citas por período, incluidos los estados de cierre.</p></div></section>
+<section class="page-head">
+    <div><h1>Reportes de gestión</h1><p>Tasas de atención, rotación de pacientes, carga del equipo, cronograma de citas y proyecciones.</p></div>
+    <a class="button secondary" asp-action="Exportar" asp-route-desde="@desde" asp-route-hasta="@hasta"><i class="ico arrow-right"></i> Exportar citas (CSV)</a>
+</section>
 <section class="card">
-    <form class="filters" method="get" action="/reportes">
-        <label><span>Desde</span><input name="desde" type="date" value="@Model.Desde.ToString("yyyy-MM-dd")" required /></label>
-        <label><span>Hasta</span><input name="hasta" type="date" value="@Model.Hasta.ToString("yyyy-MM-dd")" required /></label>
-        <label><span>Agrupar por</span><select name="agrupar">@foreach(var x in PanelService.Agrupaciones){<option value="@x" selected="@(x == Model.Agrupar)">@x</option>}</select></label>
+    <form class="filters no-border" method="get" action="/reportes">
+        <label><span>Desde</span><input name="desde" type="date" value="@desde" required /></label>
+        <label><span>Hasta</span><input name="hasta" type="date" value="@hasta" required /></label>
+        <input type="hidden" name="agrupar" value="@Model.Agrupar" />
         <button class="button primary"><i class="ico graph"></i> Generar reporte</button>
     </form>
-    <div asp-validation-summary="ModelOnly" class="validation inset" role="alert"></div>
-    @if(Model.Filas.Count == 0 && ViewData.ModelState.IsValid){<div class="empty">No hay citas en este período.</div>}
-    else if(Model.Filas.Count > 0)
+</section>
+<nav class="tabs" aria-label="Secciones del reporte">
+    <a href="#indicadores"><i class="ico graph"></i> Tasas</a><a href="#rotacion"><i class="ico people"></i> Rotación y carga</a><a href="#gantt"><i class="ico clock"></i> Gantt de atención</a><a href="#distribucion"><i class="ico filter"></i> Distribución</a><a href="#prediccion"><i class="ico heart"></i> Proyección clínica</a>
+</nav>
+
+<section id="indicadores" class="report-section">
+    <h2 class="section-title">Tasas de atención · @Model.Desde.ToString("dd/MM/yyyy") al @Model.Hasta.ToString("dd/MM/yyyy")</h2>
+    <div class="stats six">
+        <article class="stat"><span class="tile-icon"><i class="ico calendar"></i></span><div><p>Citas del período</p><strong>@t.Total</strong><small>@t.Abiertas abiertas</small></div></article>
+        <article class="stat"><span class="tile-icon"><i class="ico check"></i></span><div><p>Tasa de asistencia</p><strong>@P(t.Asistencia)</strong><small>@t.Atendidas de @t.Cerradas cerradas</small></div></article>
+        <article class="stat"><span class="tile-icon amber"><i class="ico warning"></i></span><div><p>Tasa de inasistencia</p><strong>@P(t.Inasistencia)</strong><small>@t.Inasistencias turnos perdidos</small></div></article>
+        <article class="stat"><span class="tile-icon red"><i class="ico exit"></i></span><div><p>Cancelación</p><strong>@P(t.Cancelacion)</strong><small>@t.Canceladas citas</small></div></article>
+        <article class="stat"><span class="tile-icon violet"><i class="ico calendar"></i></span><div><p>Reprogramación</p><strong>@P(t.Reprogramacion)</strong><small>@t.Reprogramadas citas</small></div></article>
+        <article class="stat"><span class="tile-icon"><i class="ico shield"></i></span><div><p>Confirmación previa</p><strong>@P(t.Confirmacion)</strong><small>@t.Confirmadas confirmadas</small></div></article>
+    </div>
+    <section class="card">
+        <div class="card-head tint"><div><h2><i class="ico graph"></i> Evolución de citas @(Model.PorDia.FirstOrDefault()?.Semanal == true ? "por semana" : "por día")</h2><p>Atendidas, inasistencias, anuladas (canceladas o reprogramadas) y pendientes.</p></div>
+            <div class="legend"><span class="key atendida"></span>Atendidas<span class="key inasistencia"></span>Inasistencias<span class="key anulada"></span>Anuladas<span class="key pendiente"></span>Pendientes</div></div>
+        @if (t.Total == 0) { <div class="empty">No hay citas en este período.</div> }
+        else
+        {
+            const double W = 1000, H = 230, L = 40, B = 30, Top = 12;
+            var n = Model.PorDia.Count;
+            var max = Math.Max(1, Model.PorDia.Max(x => x.Citas));
+            var ancho = (W - L - 10) / n;
+            var paso = (int)Math.Ceiling(n / 16.0);
+            double Y(double v) => Top + (H - B - Top) * (1 - v / max);
+            <div class="chart-scroll">
+            <svg class="chart" viewBox="0 0 @N(W) @N(H)" role="img" aria-label="Citas por fecha en el período">
+                @foreach (var g in new[] { max, max / 2.0 })
+                {
+                    <g><line class="grid" x1="@N(L)" x2="@N(W - 10)" y1="@N(Y(g))" y2="@N(Y(g))" />
+                    <text class="axis" x="@N(L - 6)" y="@N(Y(g) + 4)" text-anchor="end">@N(g)</text></g>
+                }
+                <line class="base" x1="@N(L)" x2="@N(W - 10)" y1="@N(H - B)" y2="@N(H - B)" />
+                @for (var i = 0; i < n; i++)
+                {
+                    var d = Model.PorDia[i];
+                    var x = L + i * ancho + ancho * 0.15;
+                    var w = Math.Max(1, ancho * 0.7);
+                    var pendientes = d.Citas - d.Atendidas - d.Inasistencias - d.Anuladas;
+                    var acumulado = 0.0;
+                    <g>
+                        <title>@(d.Semanal ? "Semana del " : "")@d.Fecha.ToString("dd/MM"): @d.Citas citas · @d.Atendidas atendidas · @d.Inasistencias inasistencias · @d.Anuladas anuladas</title>
+                        @foreach (var (valor, clase) in new[] { (d.Atendidas, "atendida"), (d.Inasistencias, "inasistencia"), (d.Anuladas, "anulada"), (pendientes, "pendiente") })
+                        {
+                            if (valor <= 0) { continue; }
+                            <rect class="bar @clase" x="@N(x)" width="@N(w)" y="@N(Y(acumulado + valor))" height="@N(Y(acumulado) - Y(acumulado + valor))" />
+                            acumulado += valor;
+                        }
+                    </g>
+                    if (i % paso == 0)
+                    {
+                        <g><text class="axis" x="@N(x + w / 2)" y="@N(H - 10)" text-anchor="middle">@d.Fecha.ToString("dd/MM")</text></g>
+                    }
+                }
+            </svg>
+            </div>
+        }
+    </section>
+</section>
+
+<section id="rotacion" class="report-section">
+    <h2 class="section-title">Rotación de pacientes y carga del equipo</h2>
+    <div class="split">
+        <section class="card">
+            <div class="card-head tint"><div><h2><i class="ico people"></i> Carga por veterinario</h2><p>Ocupación sobre los turnos de 30 min disponibles en el período.</p></div></div>
+            @if (Model.Carga.Count == 0) { <div class="empty">No hay veterinarios registrados.</div> }
+            else
+            {
+                <div class="table-scroll"><table><thead><tr><th>Veterinario</th><th>Citas</th><th>Atendidas</th><th>Inasistencias</th><th>Asistencia</th><th>Ocupación</th></tr></thead><tbody>
+                @foreach (var c in Model.Carga)
+                {
+                    <tr><td><strong>@c.Veterinario</strong>@if (!c.Activo) { <span class="cell-note">Cuenta inactiva</span> }</td><td class="time">@c.Citas</td><td>@c.Atendidas</td><td>@c.Inasistencias</td><td>@P(c.Asistencia)</td>
+                        <td class="meter-cell"><meter min="0" max="1" value="@(double.IsFinite(c.Ocupacion) ? c.Ocupacion.ToString(inv) : "0")" aria-label="Ocupación @P(c.Ocupacion)"></meter><span>@P(c.Ocupacion)</span><span class="cell-note">@c.Ocupadas de @c.TurnosDisponibles turnos</span></td></tr>
+                }
+                </tbody></table></div>
+            }
+        </section>
+        <section class="card">
+            <div class="card-head tint"><div><h2><i class="ico heart"></i> Rotación de pacientes</h2><p>Ingresos, bajas y retorno a consulta.</p></div></div>
+            <dl class="detail kpis">
+                <div><dt>Ingresos de mascotas</dt><dd>@r.Ingresos</dd></div>
+                <div><dt>Bajas (inactivas o fallecidas)</dt><dd>@r.Bajas</dd></div>
+                <div><dt>Crecimiento neto</dt><dd>@(r.CrecimientoNeto > 0 ? "+" : "")@r.CrecimientoNeto</dd></div>
+                <div><dt>Tasa de baja</dt><dd>@P(r.TasaBaja)</dd></div>
+                <div><dt>Propietarios nuevos</dt><dd>@r.PropietariosNuevos</dd></div>
+                <div><dt>Mascotas activas hoy</dt><dd>@r.ActivosHoy</dd></div>
+                <div><dt>Pacientes atendidos</dt><dd>@r.Atendidos <small>(@r.Nuevos primera vez · @r.Recurrentes recurrentes)</small></dd></div>
+                <div><dt>Tasa de retorno</dt><dd>@P(r.TasaRetorno)</dd></div>
+                <div class="wide"><dt>Atenciones por paciente atendido</dt><dd>@(double.IsFinite(r.VisitasPorPaciente) ? r.VisitasPorPaciente.ToString("0.0") : "—") <small>(@r.Atenciones atenciones)</small></dd></div>
+            </dl>
+        </section>
+    </div>
+</section>
+
+<section id="gantt" class="report-section">
+    @{
+        var gantt = Model.Gantt;
+        const double GW = 1400, GL = 180, Fila = 58, Cabecera = 32;
+        var inicio = gantt.Apertura.ToTimeSpan().TotalMinutes;
+        var minutos = gantt.Cierre.ToTimeSpan().TotalMinutes - inicio;
+        var gh = Cabecera + Math.Max(1, gantt.Filas.Count) * Fila + 8;
+        double X(double minuto) => GL + (GW - GL - 12) * (minuto - inicio) / minutos;
+        var anchoTurno = X(inicio + 30) - X(inicio);
+        var totalTurnos = gantt.Filas.Sum(x => x.Barras.Count);
+    }
+    <h2 class="section-title">Diagrama de Gantt de atención</h2>
+    <section class="card">
+        <div class="card-head tint"><div><h2><i class="ico clock"></i> @gantt.Dia.ToString("dddd, d 'de' MMMM 'de' yyyy")</h2><p>Turnos de 30 min por veterinario · @totalTurnos citas · @gantt.Apertura.ToString("HH:mm")–@gantt.Cierre.ToString("HH:mm")</p></div>
+            <form method="get" action="/reportes#gantt" class="inline gantt-day">
+                <input type="hidden" name="desde" value="@desde" /><input type="hidden" name="hasta" value="@hasta" /><input type="hidden" name="agrupar" value="@Model.Agrupar" />
+                <a class="icon-button" aria-label="Día anterior" href="/reportes?desde=@desde&hasta=@hasta&agrupar=@Uri.EscapeDataString(Model.Agrupar)&dia=@gantt.Dia.AddDays(-1).ToString("yyyy-MM-dd")#gantt"><i class="ico chevron-left"></i></a>
+                <input type="date" name="dia" value="@gantt.Dia.ToString("yyyy-MM-dd")" aria-label="Día del diagrama" required />
+                <a class="icon-button" aria-label="Día siguiente" href="/reportes?desde=@desde&hasta=@hasta&agrupar=@Uri.EscapeDataString(Model.Agrupar)&dia=@gantt.Dia.AddDays(1).ToString("yyyy-MM-dd")#gantt"><i class="ico chevron-right"></i></a>
+                <button class="button secondary">Ver</button>
+            </form>
+        </div>
+        <div class="legend inset-legend"><span class="key programada"></span>Programada<span class="key confirmada"></span>Confirmada<span class="key atendida"></span>Atendida<span class="key inasistencia"></span>Inasistencia<span class="key cancelada"></span>Cancelada<span class="key riesgo"></span>Riesgo de inasistencia alto</div>
+        @if (gantt.Filas.Count == 0) { <div class="empty">No hay veterinarios activos.</div> }
+        else
+        {
+            <div class="chart-scroll">
+            <svg class="gantt" viewBox="0 0 @N(GW) @N(gh)" role="img" aria-label="Diagrama de Gantt de citas por veterinario">
+                @for (var m = inicio; m <= inicio + minutos; m += 60)
+                {
+                    <g><line class="grid" x1="@N(X(m))" x2="@N(X(m))" y1="@N(Cabecera - 6)" y2="@N(gh - 6)" />
+                    <text class="axis" x="@N(X(m))" y="18" text-anchor="middle">@TimeOnly.FromTimeSpan(TimeSpan.FromMinutes(m)).ToString("HH:mm")</text></g>
+                }
+                @for (var i = 0; i < gantt.Filas.Count; i++)
+                {
+                    var fila = gantt.Filas[i];
+                    var y = Cabecera + i * Fila;
+                    <g><rect class="@(i % 2 == 0 ? "lane" : "lane alt")" x="0" y="@N(y)" width="@N(GW)" height="@N(Fila)" />
+                    <text class="lane-label" x="12" y="@N(y + Fila / 2 + 5)">@fila.Veterinario</text>
+                    <text class="lane-count" x="@N(GL - 10)" y="@N(y + Fila / 2 + 5)" text-anchor="end">@fila.Barras.Count</text></g>
+                    @foreach (var b in fila.Barras)
+                    {
+                        var bx = X(b.Inicio.ToTimeSpan().TotalMinutes);
+                        var alto = b.Riesgo is double rr && rr >= 0.4;
+                        var nombre = b.Paciente.Length > 7 ? b.Paciente[..6] + "…" : b.Paciente;
+                        <a href="/agenda?fecha=@gantt.Dia.ToString("yyyy-MM-dd")&seleccion=@b.CitaId">
+                            <title>@b.Inicio.ToString("HH:mm")–@b.Inicio.AddMinutes(30).ToString("HH:mm") · @b.Paciente · @b.Motivo · @b.Estado@(b.Riesgo is double rv ? $" · Inasistencia estimada {rv:P0}" : "")</title>
+                            <rect class="gbar @b.Estado.ToString().ToLowerInvariant()@(alto ? " riesgo" : "")" x="@N(bx + 1)" y="@N(y + 8)" width="@N(anchoTurno - 2)" height="@N(Fila - 16)" rx="5" />
+                            <text class="gbar-text" x="@N(bx + anchoTurno / 2)" y="@N(y + Fila / 2 + 4)" text-anchor="middle">@nombre</text>
+                        </a>
+                    }
+                }
+                @if (gantt.Dia == DateOnly.FromDateTime(DateTime.UtcNow.AddHours(-5)))
+                {
+                    var ahora = DateTime.UtcNow.AddHours(-5).TimeOfDay.TotalMinutes;
+                    if (ahora >= inicio && ahora <= inicio + minutos)
+                    {
+                        <line class="now" x1="@N(X(ahora))" x2="@N(X(ahora))" y1="@N(Cabecera - 6)" y2="@N(gh - 6)" />
+                    }
+                }
+            </svg>
+            </div>
+        }
+        <div class="card-foot"><small class="muted">Selecciona un turno para abrirlo en la agenda. El borde rojo marca citas abiertas con riesgo de inasistencia de 40 % o más.</small></div>
+    </section>
+</section>
+
+<section id="distribucion" class="report-section">
+    <h2 class="section-title">Distribución de citas</h2>
+    <section class="card">
+        <form class="filters" method="get" action="/reportes#distribucion">
+            <input type="hidden" name="desde" value="@desde" /><input type="hidden" name="hasta" value="@hasta" /><input type="hidden" name="dia" value="@gantt.Dia.ToString("yyyy-MM-dd")" />
+            <label><span>Agrupar por</span><select name="agrupar">@foreach(var x in ReporteService.Agrupaciones){<option value="@x" selected="@(x == Model.Agrupar)">@x</option>}</select></label>
+            <button class="button secondary"><i class="ico filter"></i> Agrupar</button>
+        </form>
+        @if (Model.Filas.Count == 0) { <div class="empty">No hay citas en este período.</div> }
+        else
+        {
+            var mayor = Model.Filas.Max(x => x.Citas);
+            <div class="table-scroll"><table><thead><tr><th>@Model.Agrupar</th><th>Citas</th><th>Participación</th><th>Asistencia</th></tr></thead><tbody>
+            @foreach (var fila in Model.Filas)
+            {
+                <tr><td>@fila.Grupo</td><td class="time">@fila.Citas</td>
+                    <td class="meter-cell"><meter min="0" max="@mayor" value="@fila.Citas" aria-label="@fila.Citas citas"></meter><span>@P(Tasas.Tasa(fila.Citas, t.Total))</span></td>
+                    <td>@P(Tasas.Tasa(fila.Atendidas, fila.Atendidas + fila.Inasistencias))</td></tr>
+            }
+            </tbody><tfoot><tr><th>Total</th><th>@t.Total</th><th></th><th>@P(t.Asistencia)</th></tr></tfoot></table></div>
+        }
+    </section>
+</section>
+
+<section id="prediccion" class="report-section">
+    <h2 class="section-title">Proyección clínica y de asistencia</h2>
+    @if (!ml.Disponible)
     {
-        <div class="table-scroll"><table><thead><tr><th>@Model.Agrupar</th><th>Citas</th></tr></thead><tbody>
-        @foreach(var fila in Model.Filas){<tr><td>@fila.Grupo</td><td class="time">@fila.Citas</td></tr>}
-        </tbody><tfoot><tr><th>Total</th><th>@Model.Filas.Sum(x => x.Citas)</th></tr></tfoot></table></div>
+        <section class="card inset"><div class="empty">Las proyecciones se están calculando. Vuelve a consultar en unos segundos.</div></section>
+    }
+    else
+    {
+        var indiceEstacion = Array.IndexOf(Temporada.Estaciones, ml.Estacion);
+        var porNivel = ml.Citas.GroupBy(x => x.Nivel).ToDictionary(g => g.Key, g => g.Count());
+        <div class="split">
+            <section class="card">
+                <div class="card-head tint"><div><h2><i class="ico calendar"></i> Riesgo de inasistencia · próximos 7 días</h2><p>Citas abiertas ordenadas por probabilidad estimada de inasistencia.</p></div></div>
+                <div class="risk-summary">
+                    @foreach (var nivel in new[] { "Alto", "Medio", "Bajo" })
+                    {
+                        <div class="risk-box riesgo-@nivel.ToLowerInvariant()"><strong>@porNivel.GetValueOrDefault(nivel)</strong><span>Riesgo @nivel.ToLowerInvariant()</span></div>
+                    }
+                </div>
+                @if (ml.Citas.Count == 0) { <div class="empty">No hay citas abiertas en los próximos 7 días.</div> }
+                else
+                {
+                    <div class="table-scroll"><table><thead><tr><th>Turno</th><th>Mascota</th><th>Propietario</th><th>Inasistencia</th></tr></thead><tbody>
+                    @foreach (var c in ml.Citas.Take(12))
+                    {
+                        <tr><td class="time">@c.Cita.FechaHora.ToString("dd/MM HH:mm")<span class="cell-note">@c.Cita.Veterinario.Nombre</span></td>
+                            <td><a asp-controller="Agenda" asp-action="Index" asp-route-fecha="@DateOnly.FromDateTime(c.Cita.FechaHora).ToString("yyyy-MM-dd")" asp-route-seleccion="@c.Cita.Id"><strong>@c.Cita.Paciente.Nombre</strong></a><span class="cell-note">@(c.Cita.ConfirmadaUtc.HasValue ? "Confirmada" : "Sin confirmar")</span></td>
+                            <td>@c.Cita.Paciente.Propietario.Nombre<span class="cell-note">@c.Cita.Paciente.Propietario.Celular</span></td>
+                            <td><span class="pill riesgo-@c.Nivel.ToLowerInvariant()">@c.Riesgo.ToString("P0") · @c.Nivel</span></td></tr>
+                    }
+                    </tbody></table></div>
+                }
+                <div class="card-foot"><small class="muted">Sugerencia: contactar primero a los propietarios con riesgo alto que aún no confirmaron.</small></div>
+            </section>
+            <section class="card">
+                <div class="card-head tint"><div><h2><i class="ico shield"></i> Pacientes a priorizar en @ml.Estacion.ToLowerInvariant()</h2><p>Mayor predisposición estimada para la estación actual.</p></div></div>
+                @if (ml.Destacados.Count == 0) { <div class="empty">No hay mascotas activas para evaluar.</div> }
+                else
+                {
+                    <ul class="entity-list">
+                    @foreach (var d in ml.Destacados)
+                    {
+                        <li><div><a asp-controller="Historia" asp-action="Index" asp-route-id="@d.Paciente.Id"><strong>@d.Paciente.Nombre</strong></a>
+                            <small>@d.Paciente.Especie.Nombre@(d.Paciente.Raza is not null ? " · " + d.Paciente.Raza.Nombre : "") · @d.Paciente.Propietario.Nombre@(d.Antecedentes > 0 ? $" · {d.Antecedentes} antecedente{(d.Antecedentes == 1 ? "" : "s")}" : "")</small></div>
+                            <span class="pill info">@d.Categoria · @d.Probabilidad.ToString("P0")</span></li>
+                    }
+                    </ul>
+                }
+            </section>
+        </div>
+        <section class="card">
+            <div class="card-head tint"><div><h2><i class="ico heart"></i> Predisposición estacional de la población activa</h2><p>Probabilidad promedio de cada grupo de enfermedad por estación, para las @ml.PacientesEvaluados mascotas activas. Estación actual: <strong>@ml.Estacion</strong>.</p></div></div>
+            @if (ml.Estacional.Count == 0) { <div class="empty">No hay mascotas activas para evaluar.</div> }
+            else
+            {
+                var maximo = ml.Estacional.Max(x => x.Promedios.Max());
+                <div class="table-scroll"><table class="heatmap"><thead><tr><th>Grupo de enfermedad</th>@for (var e = 0; e < Temporada.Estaciones.Length; e++){<th class="@(e == indiceEstacion ? "current-season" : null)">@Temporada.Estaciones[e]</th>}<th>Principal hoy</th></tr></thead><tbody>
+                @foreach (var fila in ml.Estacional)
+                {
+                    <tr><td><strong>@fila.Categoria</strong></td>
+                    @for (var e = 0; e < fila.Promedios.Length; e++)
+                    {
+                        var nivel = (int)Math.Min(4, Math.Floor(fila.Promedios[e] / maximo * 5));
+                        <td class="heat heat-@nivel@(e == indiceEstacion ? " current-season" : "")">@fila.Promedios[e].ToString("P1")</td>
+                    }
+                    <td>@(fila.PacientesPrincipal > 0 ? $"{fila.PacientesPrincipal} mascota{(fila.PacientesPrincipal == 1 ? "" : "s")}" : "—")</td></tr>
+                }
+                </tbody></table></div>
+            }
+            <div class="card-foot"><small class="muted">
+                Útil para planificar campañas preventivas (por ejemplo, control dermatológico en verano o respiratorio en invierno).
+                @if (ml.Modelos is { } m) { <span>Confiabilidad estimada: AUC de inasistencia @m.Inasistencia.Auc.ToString("0.00") y acierto entre los 3 grupos más probables @m.Enfermedad.ExactitudTop3.ToString("P0"). Actualizado el @m.EntrenadoUtc.AddHours(-5).ToString("dd/MM/yyyy HH:mm"); se recalcula cada día con el historial de la clínica.</span> }
+                No reemplaza el criterio ni el diagnóstico del veterinario.</small></div>
+        </section>
     }
 </section>

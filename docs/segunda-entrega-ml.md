@@ -1,6 +1,6 @@
 # Aprendizaje automático en la segunda entrega
 
-La segunda entrega incorpora dos modelos de ML.NET (`Microsoft.ML` 3.0.1) que se entrenan en memoria al iniciar el servidor y se pueden reentrenar desde **Administración → Modelos de ML** (`/modelos`). Ambos son indicadores de apoyo: no bloquean citas, no cambian estados y no sustituyen el criterio del personal ni el diagnóstico veterinario. Si el entrenamiento falla o aún no termina, la agenda y la historia siguen operativas y omiten los indicadores.
+La segunda entrega incorpora dos modelos de ML.NET (`Microsoft.ML` 3.0.1) que se entrenan en memoria al iniciar el servidor y se vuelven a entrenar automáticamente cada 24 horas (`EntrenamientoPeriodico`) para incorporar el historial nuevo de la clínica. Ambos son indicadores de apoyo: no bloquean citas, no cambian estados y no sustituyen el criterio del personal ni el diagnóstico veterinario. Si el entrenamiento falla o aún no termina, la agenda y la historia siguen operativas y omiten los indicadores.
 
 ## 1. Probabilidad de inasistencia a una cita
 
@@ -12,7 +12,7 @@ La segunda entrega incorpora dos modelos de ML.NET (`Microsoft.ML` 3.0.1) que se
 ## 2. Predisposición a enfermedades según raza e historial clínico
 
 - **Algoritmo:** regresión logística multinomial (máxima entropía, L-BFGS) sobre diez grupos de enfermedad: dermatológica, otitis, gastrointestinal, articular, dental, cardíaca, urinaria y renal, endocrina y metabólica, respiratoria y ocular.
-- **Variables (`PerfilClinico`):** especie, raza (combinada con la especie), sexo, esterilización, edad, etapa de vida según la especie, peso (logaritmo) y número de antecedentes por grupo en la historia clínica.
+- **Variables (`PerfilClinico`):** especie, raza (combinada con la especie), sexo, esterilización, edad, etapa de vida según la especie, peso (logaritmo), número de antecedentes por grupo en la historia clínica y **mes de la consulta**. El mes se codifica de forma cíclica (seno y coseno, para que diciembre y enero queden cerca) y como estación de Lima (`Temporada`): verano de enero a marzo, otoño de abril a junio, invierno de julio a setiembre y primavera de octubre a diciembre. En el historial real se usa el mes de cada atención; en la historia clínica, el mes actual.
 - **Etiqueta:** el diagnóstico de texto libre de cada atención se asigna a un grupo con `CategoriasClinicas.Clasificar` (palabras clave normalizadas, sin tildes). Las consultas de control sin enfermedad no se usan. Cada atención aporta una fila con los antecedentes registrados *antes* de ella.
 - **Integración:** `ClinicaService.Predisposicion` arma el perfil del paciente y la historia clínica muestra a veterinarios y administración los tres grupos más probables, con su probabilidad y los antecedentes que la sustentan.
 
@@ -27,14 +27,18 @@ No se extraen identificadores, datos de contacto, motivos ni texto libre distint
 
 ## Evaluación
 
-Cada entrenamiento reserva el 20 % de las filas para evaluar y luego ajusta el modelo publicado con todos los datos. La página `/modelos` muestra:
+Cada entrenamiento reserva el 20 % de las filas para evaluar y luego ajusta el modelo publicado con todos los datos. Las métricas calculadas son:
 
 | Modelo | Métricas |
 | --- | --- |
 | Inasistencia | tasa base, AUC ROC, AUC precisión-exhaustividad, F1 con umbral 0.5, log-loss y su reducción frente a la tasa base |
 | Predisposición | exactitud micro y macro, acierto entre las 3 primeras, log-loss y su reducción frente a la distribución base |
 
-Referencia con el conjunto sintético: AUC ≈ 0.70 para inasistencia y acierto top-3 ≈ 63 % para predisposición (10 grupos; el azar sería 30 %). `VetSur.Tests/AprendizajeTests.cs` verifica el clasificador de diagnósticos, la reproducibilidad de los datos, que ambos modelos superan su línea base y que el comportamiento es coherente: la confirmación reduce el riesgo, la raza orienta la predisposición y los antecedentes aumentan la recurrencia.
+Referencia con el conjunto sintético: AUC ≈ 0.70 para inasistencia y acierto top-3 ≈ 63 % para predisposición (10 grupos; el azar sería 30 %). `VetSur.Tests/AprendizajeTests.cs` verifica el clasificador de diagnósticos, la reproducibilidad de los datos, que ambos modelos superan su línea base y que el comportamiento es coherente: la confirmación reduce el riesgo, la raza orienta la predisposición, los antecedentes aumentan la recurrencia y la estación modifica el perfil (más riesgo respiratorio en invierno y dermatológico en verano). El conjunto sintético incluye esos efectos estacionales de forma ilustrativa.
+
+## Reporte predictivo
+
+La sección **Proyección clínica y de asistencia** de Reportes usa ambos modelos: ordena las citas abiertas de los próximos 7 días por riesgo de inasistencia, lista las mascotas activas con mayor predisposición en la estación actual y muestra una matriz con la probabilidad promedio de cada grupo de enfermedad por estación, útil para planificar campañas preventivas. Incluye una nota con el AUC de inasistencia y el acierto top-3 del último entrenamiento.
 
 ## Antes de un uso clínico real
 

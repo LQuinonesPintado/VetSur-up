@@ -31,11 +31,12 @@ builder.Services.AddScoped<RegistroService>();
 builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<ClinicaService>();
 builder.Services.AddScoped<PanelService>();
+builder.Services.AddScoped<ReporteService>();
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<ModelosClinicos>();
 builder.Services.AddSingleton<IRiesgoInasistencia, ModeloDeRiesgoML>();
 builder.Services.AddScoped<EntrenadorModelos>();
-builder.Services.AddHostedService<EntrenamientoInicial>();
+builder.Services.AddHostedService<EntrenamientoPeriodico>();
 var baseData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VetSur", demo ? "Demo" : "Clinica", "Claves");
 Directory.CreateDirectory(baseData);
 var keys = builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(baseData)).SetApplicationName("VetSur");
@@ -110,6 +111,9 @@ try
     var db = scope.ServiceProvider.GetRequiredService<VetSurDb>();
     // El inicializador usa un catálogo exclusivo de VetSur. El esquema de esta entrega se crea una vez.
     await db.Database.EnsureCreatedAsync();
+    // Catálogos creados antes de registrar la fecha de baja de las mascotas.
+    await db.Database.ExecuteSqlRawAsync(
+        "IF COL_LENGTH('dbo.Paciente', 'FechaBajaUtc') IS NULL ALTER TABLE dbo.Paciente ADD FechaBajaUtc datetime2 NULL");
     await Semilla.InicializarAsync(scope.ServiceProvider.GetRequiredService<IUnidadDeTrabajo>(),
         scope.ServiceProvider.GetRequiredService<TimeProvider>(), demo, builder.Configuration);
 }

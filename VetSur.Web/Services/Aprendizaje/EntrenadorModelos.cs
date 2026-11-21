@@ -72,8 +72,9 @@ public sealed class EntrenadorModelos(IUnidadDeTrabajo datos, ModelosClinicos mo
             if (!historial.TryGetValue(a.PacienteId, out var antecedentes))
                 historial[a.PacienteId] = antecedentes = new int[CategoriasClinicas.Cantidad];
             if (CategoriasClinicas.Clasificar(a.Diagnostico) is not int grupo) continue;
+            var fechaLima = DateOnly.FromDateTime(a.FechaUtc.AddHours(-5));
             var perfil = new PerfilClinico(a.Especie, a.Raza, a.Sexo.ToString(), a.Esterilizado,
-                EdadAnios(a.FechaNacimiento, DateOnly.FromDateTime(a.FechaUtc)), (double)a.PesoKg, (int[])antecedentes.Clone());
+                EdadAnios(a.FechaNacimiento, fechaLima), (double)a.PesoKg, (int[])antecedentes.Clone(), fechaLima.Month);
             filas.Add(FilaEnfermedad.Desde(perfil, CategoriasClinicas.Nombres[grupo], PesoReal));
             antecedentes[grupo]++;
         }
@@ -84,22 +85,38 @@ public sealed class EntrenadorModelos(IUnidadDeTrabajo datos, ModelosClinicos mo
         nacimiento is DateOnly n && n <= fecha ? Math.Round((fecha.DayNumber - n.DayNumber) / 365.25, 1) : null;
 }
 
-/// <summary>Entrena los modelos al iniciar el servidor sin retrasar el arranque de la aplicación.</summary>
-public sealed class EntrenamientoInicial(IServiceScopeFactory fabrica, ILogger<EntrenamientoInicial> log) : BackgroundService
+/// <summary>
+/// Entrena los modelos al iniciar el servidor, sin retrasar el arranque, y los vuelve a entrenar cada día para incorporar
+/// las citas y atenciones nuevas de la clínica.
+/// </summary>
+public sealed class EntrenamientoPeriodico(IServiceScopeFactory fabrica, ILogger<EntrenamientoPeriodico> log) : BackgroundService
 {
+    public static readonly TimeSpan Intervalo = TimeSpan.FromHours(24);
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         await Task.Yield();
-        try
+        using var temporizador = new PeriodicTimer(Intervalo);
+        do
         {
-            using var scope = fabrica.CreateScope();
-            await scope.ServiceProvider.GetRequiredService<EntrenadorModelos>().EntrenarAsync(stoppingToken);
+            try
+            {
+                using var scope = fabrica.CreateScope();
+                await scope.ServiceProvider.GetRequiredService<EntrenadorModelos>().EntrenarAsync(stoppingToken);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { return; }
+            catch (Exception ex)
+            {
+                // Sin modelo, la agenda y la historia siguen operativas y simplemente omiten los indicadores.
+                log.LogWarning(ex, "No se pudieron entrenar los modelos de aprendizaje automático.");
+            }
         }
-        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested) { }
-        catch (Exception ex)
-        {
-            // Sin modelo, la agenda y la historia siguen operativas y simplemente omiten los indicadores.
-            log.LogWarning(ex, "No se pudieron entrenar los modelos de ML.");
-        }
+        while (await NoCanceladoAsync(temporizador, stoppingToken));
+    }
+
+    private static async Task<bool> NoCanceladoAsync(PeriodicTimer temporizador, CancellationToken token)
+    {
+        try { return await temporizador.WaitForNextTickAsync(token); }
+        catch (OperationCanceledException) { return false; }
     }
 }

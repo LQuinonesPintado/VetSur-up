@@ -1,0 +1,52 @@
+@model FichaPropietario
+@{
+    var p = Model.Propietario;
+    ViewData["Title"] = p.Nombre + " · Propietario";
+    var editar = !User.IsInRole("Veterinario");
+    var activas = Model.Mascotas.Count(x => x.Estado == EstadoPaciente.Activo);
+    string Fecha(DateTime utc) => utc.AddHours(-5).ToString("dd/MM/yyyy");
+}
+<a class="back" href="/propietarios"><i class="ico arrow-left"></i> Propietarios</a>
+<section class="card inset history-head">
+    <div class="identity">
+        <span class="brand-mark patient-mark" aria-hidden="true"><i class="ico people"></i></span>
+        <div class="identity-main"><h1>@p.Nombre</h1>
+            <p>@p.TipoDocumento @p.NumeroDocumento · Registrado el @Fecha(p.ConsentimientoUtc)</p>
+        </div>
+        @if (editar)
+        {
+            <div class="actions">
+                <a class="button secondary" asp-action="Formulario" asp-route-id="@p.Id"><i class="ico pencil"></i> Editar propietario</a>
+                <a class="button primary" asp-action="Mascota" asp-route-propietario="@p.Id"><i class="ico plus"></i> Registrar mascota</a>
+            </div>
+        }
+    </div>
+    <dl class="detail owner-detail tint"><div><dt>Celular</dt><dd>@p.Celular</dd></div><div><dt>Correo</dt><dd>@(p.Correo ?? "—")</dd></div><div><dt>Distrito</dt><dd>@p.Distrito</dd></div><div><dt>Dirección</dt><dd>@p.Direccion</dd></div></dl>
+</section>
+<section class="stats three" aria-label="Resumen de mascotas">
+    <article class="stat"><span class="tile-icon"><i class="ico heart"></i></span><div><p>Mascotas registradas</p><strong>@Model.Mascotas.Count</strong></div></article>
+    <article class="stat"><span class="tile-icon"><i class="ico check"></i></span><div><p>Activas</p><strong>@activas</strong></div></article>
+    <article class="stat"><span class="tile-icon amber"><i class="ico warning"></i></span><div><p>Dadas de baja</p><strong>@(Model.Mascotas.Count - activas)</strong></div></article>
+</section>
+<section class="card">
+    <div class="card-head tint"><div><h2><i class="ico heart"></i> Mascotas del propietario</h2><p>Fecha de ingreso a la clínica, baja y acceso a la historia clínica.</p></div></div>
+    @if (Model.Mascotas.Count == 0)
+    {
+        <div class="empty">Este propietario aún no tiene mascotas registradas.@if (editar) { <br /><a class="text-link" asp-action="Mascota" asp-route-propietario="@p.Id"><i class="ico plus"></i> Registrar la primera mascota</a> }</div>
+    }
+    else
+    {
+        <div class="table-scroll"><table><thead><tr><th>Mascota</th><th>Historia clínica</th><th>Fecha de ingreso</th><th>Fecha de baja</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        @foreach (var m in Model.Mascotas)
+        {
+            <tr><td><div class="inline"><span class="brand-mark small" aria-hidden="true"><span class="paw"></span></span><div><strong>@m.Nombre</strong><span class="cell-note">@m.Especie.Nombre@(m.Raza is not null ? " · " + m.Raza.Nombre : "") · @m.Sexo</span></div></div></td>
+                <td><span class="pill info">@m.CodigoHistoria</span></td>
+                <td class="time">@Fecha(m.FechaRegistroUtc)</td>
+                <td>@if (m.FechaBajaUtc is DateTime baja) { <span class="time">@Fecha(baja)</span> } else if (m.Estado != EstadoPaciente.Activo) { <span class="muted">Sin fecha registrada</span> } else { <span class="muted">—</span> }</td>
+                <td><span class="pill @m.Estado.ToString().ToLowerInvariant()">@m.Estado</span></td>
+                <td><div class="actions left"><a class="button secondary small-button" asp-controller="Historia" asp-action="Index" asp-route-id="@m.Id"><i class="ico clipboard"></i> Historia clínica</a>
+                    @if (editar) { <a class="text-link" asp-action="Mascota" asp-route-propietario="@p.Id" asp-route-id="@m.Id">Editar</a> }</div></td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>

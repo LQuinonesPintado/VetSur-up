@@ -1,9 +1,9 @@
-@model List<Propietario>
+@model List<PropietarioResumen>
 @{
     ViewData["Title"] = "Propietarios";
     var editar = !User.IsInRole("Veterinario");
 }
-<section class="page-head"><div><h1>Propietarios</h1><p>Responsables y contactos de los pacientes.</p></div>
+<section class="page-head"><div><h1>Propietarios</h1><p>El registro empieza por el propietario; sus mascotas se registran desde su ficha.</p></div>
 @if (editar) { <a class="button primary" asp-action="Formulario"><i class="ico plus"></i> Registrar propietario</a> }</section>
 <section class="card">
     <form class="filters" method="get" action="/propietarios">
@@ -14,10 +14,16 @@
     @if (Model.Count == 0) { <div class="empty">No se encontraron propietarios.</div> }
     else
     {
-        <div class="table-scroll"><table><thead><tr><th>Propietario</th><th>Documento</th><th>Celular</th><th>Distrito y dirección</th>@if(editar){<th>Acciones</th>}</tr></thead><tbody>
-        @foreach (var p in Model) {
-            <tr><td><strong>@p.Nombre</strong>@if(p.Correo is not null){<span class="cell-note">@p.Correo</span>}</td><td>@p.TipoDocumento @p.NumeroDocumento</td><td>@p.Celular</td><td>@p.Distrito<span class="cell-note">@p.Direccion</span></td>
-            @if(editar){<td><div class="actions left"><a class="text-link" asp-action="Formulario" asp-route-id="@p.Id">Editar</a><a class="text-link" asp-controller="Pacientes" asp-action="Formulario" asp-route-propietario="@p.Id">Registrar mascota</a></div></td>}</tr>
+        <div class="table-scroll"><table><thead><tr><th>Propietario</th><th>Documento</th><th>Celular</th><th>Mascotas</th><th>Acciones</th></tr></thead><tbody>
+        @foreach (var fila in Model) {
+            var p = fila.Propietario;
+            var activas = fila.Mascotas.Count(x => x.Estado == EstadoPaciente.Activo);
+            <tr><td><a asp-action="Detalle" asp-route-id="@p.Id"><strong>@p.Nombre</strong></a><span class="cell-note">@p.Distrito · @p.Direccion</span></td><td>@p.TipoDocumento @p.NumeroDocumento</td><td>@p.Celular</td>
+                <td>@if (fila.Mascotas.Count == 0) { <span class="pill pending">Sin mascotas</span> }
+                    else { <div class="pet-chips">@foreach (var m in fila.Mascotas) { <span class="pill @(m.Estado == EstadoPaciente.Activo ? "info" : m.Estado.ToString().ToLowerInvariant())">@m.Nombre · @m.Especie.Nombre</span> }</div>
+                           <span class="cell-note">@activas activa@(activas == 1 ? "" : "s") de @fila.Mascotas.Count</span> }</td>
+                <td><div class="actions left"><a class="text-link" asp-action="Detalle" asp-route-id="@p.Id">Ver detalle <i class="ico arrow-right"></i></a>
+                    @if(editar){<a class="text-link" asp-action="Mascota" asp-route-propietario="@p.Id"><i class="ico plus"></i> Mascota</a>}</div></td></tr>
         }
         </tbody></table></div>
     }

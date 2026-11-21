@@ -1,0 +1,23 @@
+@model List<Paciente>
+@{
+    ViewData["Title"] = "Historias clínicas";
+}
+<section class="page-head"><div><h1>Historias clínicas</h1><p>Selecciona una mascota para consultar sus antecedentes. Las mascotas se registran desde la ficha de su propietario.</p></div>
+@if (!User.IsInRole("Veterinario")) { <a class="button secondary" href="/propietarios"><i class="ico people"></i> Ir a propietarios</a> }</section>
+<section class="card">
+    <form class="filters" method="get" action="/historias">
+        <label class="search-field"><span>Buscar</span><input type="search" name="q" value="@ViewBag.Q" placeholder="Mascota, código HC, propietario o microchip" /></label>
+        <label><span>Especie</span><select name="especie"><option value="">Todas</option>@foreach(var e in (List<Especie>)ViewBag.Especies){<option value="@e.Id" selected="@(ViewBag.Especie as int? == e.Id)">@e.Nombre</option>}</select></label>
+        <label><span>Estado</span><select name="estado"><option value="">Todos</option>@foreach(var e in Enum.GetValues<EstadoPaciente>()){<option value="@e" selected="@(ViewBag.Estado as EstadoPaciente? == e)">@e</option>}</select></label>
+        <button class="button secondary"><i class="ico search"></i> Buscar</button>
+    </form>
+    @if(Model.Count == 0){<div class="empty">No se encontraron mascotas.</div>}
+    else
+    {
+        <div class="table-scroll"><table><thead><tr><th>Mascota</th><th>Historia clínica</th><th>Propietario</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+        @foreach(var p in Model) {
+            <tr><td><div class="inline"><span class="brand-mark small" aria-hidden="true"><span class="paw"></span></span><div><strong>@p.Nombre</strong><span class="cell-note">@p.Especie.Nombre @(p.Raza is not null ? "· " + p.Raza.Nombre : "")</span></div></div></td><td><span class="pill info">@p.CodigoHistoria</span></td><td><a class="text-link" asp-controller="Propietarios" asp-action="Detalle" asp-route-id="@p.PropietarioId">@p.Propietario.Nombre</a></td><td><span class="pill @p.Estado.ToString().ToLowerInvariant()">@p.Estado</span></td><td><a class="text-link" asp-action="Index" asp-route-id="@p.Id">Ver historia <i class="ico arrow-right"></i></a></td></tr>
+        }
+        </tbody></table></div>
+    }
+</section>

@@ -68,7 +68,10 @@ public sealed class Paciente
     public EstadoPaciente Estado { get; set; } = EstadoPaciente.Activo;
     public int PropietarioId { get; set; }
     public Propietario Propietario { get; set; } = null!;
+    /// <summary>Fecha de ingreso de la mascota a la clínica.</summary>
     public DateTime FechaRegistroUtc { get; set; }
+    /// <summary>Fecha en que la mascota pasó a Inactivo o Fallecido. Se limpia si vuelve a Activo.</summary>
+    public DateTime? FechaBajaUtc { get; set; }
 }
 
 public sealed class Cita

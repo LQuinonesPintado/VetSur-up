@@ -7,7 +7,7 @@ using VetSur.Web.Services;
 namespace VetSur.Web.Controllers;
 
 [Route("acceso")]
-public sealed class AccesoController(AccesoService acceso, IConfiguration config) : Controller
+public sealed class AccesoController(AccesoService acceso) : Controller
 {
     [AllowAnonymous, HttpGet("")]
     public IActionResult Index(string? returnUrl)
@@ -45,7 +45,6 @@ public sealed class AccesoController(AccesoService acceso, IConfiguration config
 
     private IActionResult Formulario(LoginForm? form, string? returnUrl)
     {
-        ViewBag.Demo = config.GetValue("VetSur:Demo", true);
         ViewBag.ReturnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : null;
         return View("Index", form ?? new LoginForm("", ""));
     }
