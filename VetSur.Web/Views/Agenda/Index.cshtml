@@ -44,7 +44,8 @@
                         <td><a asp-action="Index" asp-route-fecha="@fechaIso" asp-route-veterinario="@Model.Veterinario" asp-route-estado="@Model.Estado" asp-route-seleccion="@turno.Id"><strong>@turno.Paciente.Nombre <i class="ico chevron-right"></i></strong></a><span class="cell-note">@turno.Paciente.Especie.Nombre · @turno.Paciente.CodigoHistoria</span></td>
                         <td>@turno.Paciente.Propietario.Nombre<span class="cell-note">@turno.Paciente.Propietario.Celular</span></td>
                         <td>@turno.Motivo<span class="cell-note">@turno.Veterinario.Nombre</span></td>
-                        <td><span class="pill @turno.Estado.ToString().ToLowerInvariant()">@turno.Estado</span></td>
+                        <td><span class="pill @turno.Estado.ToString().ToLowerInvariant()">@turno.Estado</span>
+                            @if (Model.Riesgos.TryGetValue(turno.Id, out var r)) { <span class="cell-note riesgo-nota riesgo-@AgendaService.NivelRiesgo(r).ToLowerInvariant()" title="Probabilidad estimada de inasistencia">Inasistencia @r.ToString("P0")</span> }</td>
                     </tr>
                 }
                 </tbody></table></div>
@@ -59,7 +60,15 @@
                 <dl class="detail tint"><div><dt>Horario</dt><dd>@c.FechaHora.ToString("HH:mm") – @c.FechaHora.AddMinutes(30).ToString("HH:mm")</dd></div><div><dt>Veterinario</dt><dd>@c.Veterinario.Nombre</dd></div><div class="wide"><dt>Motivo de la cita</dt><dd>@c.Motivo</dd></div></dl>
                 <dl class="detail"><div><dt>Propietario</dt><dd>@c.Paciente.Propietario.Nombre</dd></div><div><dt>Celular</dt><dd>@c.Paciente.Propietario.Celular</dd></div></dl>
                 @if (c.CitaAnteriorId.HasValue) { <p class="muted small-text">Este turno procede de una reprogramación.</p> }
-                @if (Model.Riesgo is double riesgo) { <p class="muted small-text">Probabilidad estimada de inasistencia: @riesgo.ToString("P0").</p> }
+                @if (Model.Riesgo is double riesgo)
+                {
+                    var nivel = AgendaService.NivelRiesgo(riesgo);
+                    <div class="ml-risk" aria-label="Predicción de inasistencia">
+                        <div class="inline"><span class="ml-tag"><i class="ico graph"></i> ML</span><strong>Probabilidad estimada de inasistencia: @riesgo.ToString("P0").</strong><span class="pill riesgo-@nivel.ToLowerInvariant()">Riesgo @nivel.ToLowerInvariant()</span></div>
+                        <meter min="0" max="1" low="0.2" high="0.4" optimum="0" value="@riesgo.ToString(System.Globalization.CultureInfo.InvariantCulture)"></meter>
+                        <small>@(nivel == "Bajo" ? "Seguimiento habitual." : c.ConfirmadaUtc.HasValue ? "Conviene un recordatorio el día previo." : "Conviene contactar al propietario para confirmar el turno.") La decisión corresponde al personal.</small>
+                    </div>
+                }
                 <div class="actions left">
                     <a class="button secondary" asp-controller="Historia" asp-action="Index" asp-route-id="@c.PacienteId"><i class="ico clipboard"></i> Ver historia</a>
                     @if (!recepcion && disponible && c.VeterinarioId == User.UsuarioId() && Model.Fecha <= hoy && c.Paciente.Estado != EstadoPaciente.Fallecido)

@@ -73,6 +73,21 @@
             </ul>
             @if(vet && p.Estado != EstadoPaciente.Fallecido){<div class="card-foot"><a class="text-link" asp-controller="Vacunas" asp-action="Formulario" asp-route-id="@p.Id"><i class="ico plus"></i> Registrar vacuna</a></div>}
         </section>
+        @if (ViewBag.Predisposicion is IReadOnlyList<Predisposicion> riesgos && riesgos.Count > 0)
+        {
+            <section id="predisposicion" class="card">
+                <div class="card-head tint"><div><h2><i class="ico graph"></i> Predisposición clínica</h2><p>Estimación de ML según especie, raza, edad, peso y antecedentes.</p></div><span class="ml-tag">ML</span></div>
+                <ul class="entity-list ml-list">
+                    @foreach (var r in riesgos)
+                    {
+                        <li><div class="ml-item"><div class="inline"><strong>@r.Categoria</strong><span class="pill info">@r.Probabilidad.ToString("P0")</span></div>
+                            <meter min="0" max="1" value="@r.Probabilidad.ToString(System.Globalization.CultureInfo.InvariantCulture)" aria-label="@r.Categoria: @r.Probabilidad.ToString("P0")"></meter>
+                            <small>@r.Descripcion@(r.Antecedentes > 0 ? $" · {r.Antecedentes} antecedente{(r.Antecedentes == 1 ? "" : "s")} en la historia" : "")</small></div></li>
+                    }
+                </ul>
+                <div class="card-foot"><small class="muted">Apoyo para la prevención y el control. No reemplaza el criterio ni el diagnóstico del veterinario.</small></div>
+            </section>
+        }
         <section id="evolucion" class="card inset">
             <h2><i class="ico graph"></i> Evolución de peso</h2>
             @if(pesos.Count == 0){<p class="muted">El peso se agrega al registrar una atención.</p>}

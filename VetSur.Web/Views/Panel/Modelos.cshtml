@@ -1,0 +1,60 @@
+@model ResumenModelos?
+@{
+    ViewData["Title"] = "Modelos de ML";
+    string P(double x) => double.IsFinite(x) ? x.ToString("P1") : "—";
+    string N(double x) => double.IsFinite(x) ? x.ToString("0.000") : "—";
+}
+<section class="page-head">
+    <div><h1>Modelos de aprendizaje automático</h1><p>Indicadores de apoyo para la agenda y la historia clínica, entrenados con ML.NET en el servidor local.</p></div>
+    <form asp-action="Reentrenar" method="post"><button class="button primary" type="submit"><i class="ico graph"></i> Reentrenar con el historial actual</button></form>
+</section>
+@if (Model is null)
+{
+    <section class="card inset"><div class="empty">Los modelos se están entrenando o no pudieron cargarse. La agenda y las historias siguen operativas sin los indicadores.</div></section>
+}
+else
+{
+    var mi = Model.Inasistencia;
+    var me = Model.Enfermedad;
+    <p class="muted small-text">Último entrenamiento: @Model.EntrenadoUtc.AddHours(-5).ToString("dd/MM/yyyy HH:mm") (hora de Lima) · @((int)Model.Duracion.TotalMilliseconds) ms. Métricas sobre una partición reservada del 20 %.</p>
+    <div class="split ml-grid">
+        <section class="card">
+            <div class="card-head tint"><div><h2><i class="ico calendar"></i> Probabilidad de inasistencia</h2><p>Regresión logística binaria (L-BFGS)</p></div><span class="ml-tag">ML</span></div>
+            <dl class="detail">
+                <div><dt>Filas de entrenamiento</dt><dd>@mi.Filas.ToString("N0")</dd></div>
+                <div><dt>Citas reales de la clínica</dt><dd>@mi.Reales.ToString("N0")</dd></div>
+                <div><dt>Tasa base de inasistencia</dt><dd>@P(mi.TasaBase)</dd></div>
+                <div><dt>AUC ROC</dt><dd>@N(mi.Auc)</dd></div>
+                <div><dt>AUC precisión-exhaustividad</dt><dd>@N(mi.PrAuc)</dd></div>
+                <div><dt>F1 (umbral 0.5)</dt><dd>@N(mi.F1)</dd></div>
+                <div><dt>Log-loss</dt><dd>@N(mi.LogLoss)</dd></div>
+                <div><dt>Mejora frente a la tasa base</dt><dd>@P(mi.ReduccionLogLoss)</dd></div>
+            </dl>
+            <div class="card-foot"><small class="muted">Variables: día de la semana, hora, días de antelación, confirmación, reprogramación e inasistencias previas del paciente. Niveles: bajo &lt; 20 %, medio 20–40 %, alto ≥ 40 %.</small></div>
+        </section>
+        <section class="card">
+            <div class="card-head tint"><div><h2><i class="ico heart"></i> Predisposición a enfermedades</h2><p>Regresión logística multinomial (máxima entropía)</p></div><span class="ml-tag">ML</span></div>
+            <dl class="detail">
+                <div><dt>Filas de entrenamiento</dt><dd>@me.Filas.ToString("N0")</dd></div>
+                <div><dt>Atenciones reales clasificadas</dt><dd>@me.Reales.ToString("N0")</dd></div>
+                <div><dt>Exactitud (micro)</dt><dd>@P(me.ExactitudMicro)</dd></div>
+                <div><dt>Exactitud (macro)</dt><dd>@P(me.ExactitudMacro)</dd></div>
+                <div><dt>Acierto entre las 3 primeras</dt><dd>@P(me.ExactitudTop3)</dd></div>
+                <div><dt>Log-loss</dt><dd>@N(me.LogLoss)</dd></div>
+                <div><dt>Mejora frente a la distribución base</dt><dd>@P(me.ReduccionLogLoss)</dd></div>
+                <div><dt>Grupos de enfermedad</dt><dd>@CategoriasClinicas.Cantidad</dd></div>
+            </dl>
+            <div class="card-foot"><small class="muted">Variables: especie, raza, sexo, esterilización, edad, etapa de vida, peso y número de antecedentes por grupo en la historia. El diagnóstico de cada atención se asigna a un grupo por palabras clave.</small></div>
+        </section>
+    </div>
+    <section class="card inset">
+        <h2>Origen de los datos</h2>
+        <p class="muted small-text">El entrenamiento combina un conjunto de referencia sintético y reproducible (@EntrenadorModelos.SinteticasInasistencia.ToString("N0") citas y @EntrenadorModelos.SinteticasEnfermedad.ToString("N0") perfiles, con predisposiciones por raza descritas en la literatura veterinaria) con el historial de esta clínica. Cada registro real pesa @EntrenadorModelos.PesoReal veces más que uno sintético. Antes de un uso clínico real, valida el modelo solo con datos de la clínica. Los indicadores orientan el seguimiento; no bloquean citas ni sustituyen el diagnóstico.</p>
+        <ul class="entity-list">
+            @foreach (var c in CategoriasClinicas.Todas)
+            {
+                <li><div><strong>@c.Nombre</strong><small>@c.Descripcion</small></div></li>
+            }
+        </ul>
+    </section>
+}

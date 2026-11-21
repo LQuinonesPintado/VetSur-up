@@ -1,10 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using VetSur.Web.Data;
 using VetSur.Web.Models;
+using VetSur.Web.Services.Aprendizaje;
 
 namespace VetSur.Web.Services;
 
-public sealed class ClinicaService(IUnidadDeTrabajo datos, TimeProvider reloj)
+public sealed class ClinicaService(IUnidadDeTrabajo datos, TimeProvider reloj, ModelosClinicos modelos, ILogger<ClinicaService> log)
 {
     private IRepositorio<Vacunacion> Vacunas => datos.Repositorio<Vacunacion>();
 
@@ -20,6 +21,24 @@ public sealed class ClinicaService(IUnidadDeTrabajo datos, TimeProvider reloj)
         var citas = await datos.Repositorio<Cita>().Consulta.AsNoTracking().Include(x => x.Veterinario)
             .Where(x => x.PacienteId == id).OrderByDescending(x => x.FechaHora).ToListAsync();
         return new Historia(p, atenciones, vacunas, citas);
+    }
+
+    /// <summary>Grupos de enfermedad con mayor probabilidad estimada según especie, raza, perfil y antecedentes del paciente.</summary>
+    public IReadOnlyList<Predisposicion>? Predisposicion(Historia historia)
+    {
+        var p = historia.Paciente;
+        if (p.Estado == EstadoPaciente.Fallecido) return null;
+        var antecedentes = new int[CategoriasClinicas.Cantidad];
+        foreach (var a in historia.Atenciones)
+            if (CategoriasClinicas.Clasificar(a.Diagnostico) is int grupo) antecedentes[grupo]++;
+        var perfil = new PerfilClinico(p.Especie.Nombre, p.Raza?.Nombre, p.Sexo.ToString(), p.Esterilizado,
+            EntrenadorModelos.EdadAnios(p.FechaNacimiento, Reglas.FechaLima(reloj)), (double)p.PesoKg, antecedentes);
+        try { return modelos.Enfermedades(perfil); }
+        catch (Exception ex)
+        {
+            log.LogWarning("El modelo de predisposición no respondió correctamente ({TipoError}).", ex.GetType().Name);
+            return null;
+        }
     }
 
     public Task RegistrarAtencionAsync(AtencionForm f, int veterinario) => datos.EscribirAsync(async () =>

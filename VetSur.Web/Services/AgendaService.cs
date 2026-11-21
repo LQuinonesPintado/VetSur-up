@@ -105,20 +105,41 @@ public sealed class AgendaService(IUnidadDeTrabajo datos, TimeProvider reloj, IR
         return true;
     });
 
-    public async ValueTask<double?> RiesgoAsync(Cita cita, CancellationToken cancellationToken)
+    public async ValueTask<double?> RiesgoAsync(Cita cita, CancellationToken cancellationToken) =>
+        (await RiesgosAsync([cita], cancellationToken)).TryGetValue(cita.Id, out var riesgo) ? riesgo : null;
+
+    /// <summary>Estima la probabilidad de inasistencia de las citas futuras abiertas. Omite las que el modelo no puede puntuar.</summary>
+    public async Task<IReadOnlyDictionary<int, double>> RiesgosAsync(IReadOnlyCollection<Cita> citas, CancellationToken cancellationToken)
     {
-        if (!Reglas.CitaAbierta(cita.Estado) || cita.FechaHora <= Reglas.HoraLima(reloj)) return null;
-        var datosModelo = new DatosRiesgoInasistencia((int)cita.FechaHora.DayOfWeek, cita.FechaHora.Hour,
-            (cita.FechaHora - cita.CreadaUtc.AddHours(-5)).TotalHours, cita.ConfirmadaUtc.HasValue, cita.CitaAnteriorId.HasValue);
+        var ahora = Reglas.HoraLima(reloj);
+        var abiertas = citas.Where(x => Reglas.CitaAbierta(x.Estado) && x.FechaHora > ahora).ToList();
+        var riesgos = new Dictionary<int, double>();
+        if (abiertas.Count == 0) return riesgos;
+        var pacientes = abiertas.Select(x => x.PacienteId).Distinct().ToList();
+        var historial = await Citas.Consulta.AsNoTracking()
+            .Where(x => pacientes.Contains(x.PacienteId) && (x.Estado == EstadoCita.Atendida || x.Estado == EstadoCita.Inasistencia))
+            .GroupBy(x => x.PacienteId)
+            .Select(g => new { g.Key, Citas = g.Count(), Inasistencias = g.Count(x => x.Estado == EstadoCita.Inasistencia) })
+            .ToDictionaryAsync(x => x.Key, cancellationToken);
         try
         {
-            var riesgo = await modelo.EstimarAsync(datosModelo, cancellationToken);
-            return riesgo is >= 0 and <= 1 ? riesgo : null;
+            foreach (var cita in abiertas)
+            {
+                var previas = historial.GetValueOrDefault(cita.PacienteId);
+                var datosModelo = new DatosRiesgoInasistencia((int)cita.FechaHora.DayOfWeek, cita.FechaHora.Hour,
+                    (cita.FechaHora - cita.CreadaUtc.AddHours(-5)).TotalHours, cita.ConfirmadaUtc.HasValue, cita.CitaAnteriorId.HasValue,
+                    previas?.Inasistencias ?? 0, previas?.Citas ?? 0);
+                if (await modelo.EstimarAsync(datosModelo, cancellationToken) is double riesgo and >= 0 and <= 1)
+                    riesgos[cita.Id] = riesgo;
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             log.LogWarning("El adaptador de inasistencia no respondió correctamente ({TipoError}).", ex.GetType().Name);
-            return null;
+            riesgos.Clear();
         }
+        return riesgos;
     }
+
+    public static string NivelRiesgo(double riesgo) => riesgo >= 0.4 ? "Alto" : riesgo >= 0.2 ? "Medio" : "Bajo";
 }

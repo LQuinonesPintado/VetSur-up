@@ -14,6 +14,8 @@ public sealed class HistoriaController(ClinicaService clinica, AgendaService age
         var historia = await clinica.HistoriaAsync(id);
         if (historia is null) return NotFound();
         ViewBag.Hoy = Reglas.FechaLima(reloj);
+        if (User.IsInRole("Veterinario") || User.IsInRole("Administrador"))
+            ViewBag.Predisposicion = clinica.Predisposicion(historia);
         return View(historia);
     }
 

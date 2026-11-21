@@ -56,7 +56,7 @@ Recepción y administración mantienen propietarios, pacientes y agenda. Solo el
 
 `Controllers` y `Views` forman la presentación MVC. `Services` conserva las reglas, autorización de negocio y orquestación. `Data` concentra el contexto, Repository y Unit of Work. La agenda evita cruces concurrentes mediante un bloqueo transaccional; la atención y la reprogramación confirman los cambios relacionados en una sola transacción.
 
-El adaptador futuro y su plan de evaluación están en [segunda-entrega-ml.md](docs/segunda-entrega-ml.md). El informe registra las verificaciones ejecutadas y las que requieren un entorno de aceptación.
+La segunda entrega agrega aprendizaje automático con ML.NET: la agenda estima la **probabilidad de inasistencia** de cada cita futura abierta y la historia clínica muestra la **predisposición del paciente a grupos de enfermedad** según especie, raza, edad, peso y antecedentes. Administración consulta las métricas y reentrena los modelos en **Modelos de ML**. Los detalles, los datos y la evaluación están en [segunda-entrega-ml.md](docs/segunda-entrega-ml.md). El informe registra las verificaciones ejecutadas y las que requieren un entorno de aceptación.
 
 Los pictogramas de la interfaz provienen de Bootstrap Icons. Su licencia MIT está en `docs/LICENSE-bootstrap-icons.txt`.
 

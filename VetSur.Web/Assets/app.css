@@ -293,3 +293,22 @@ meter::-webkit-meter-optimum-value{border-radius:5px;background:var(--teal)}
 .ico.shield::before{content:"\f52f"}
 .ico.tag::before{content:"\f5b0"}
 .ico.warning::before{content:"\f33b"}
+
+/* Indicadores de aprendizaje automático */
+.ml-tag{display:inline-flex;align-items:center;gap:4px;padding:3px 7px;border-radius:6px;background:#eceefb;color:#4c5185;font-size:.68rem;font-weight:800;letter-spacing:.04em}
+.ml-risk{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid var(--edge);border-radius:9px;background:var(--mint-soft);font-size:.84rem}
+.ml-risk .inline{flex-wrap:wrap;gap:8px}
+.ml-risk small,.ml-item small{color:var(--muted);font-size:.75rem}
+.ml-item{display:grid;gap:6px;width:100%}
+.ml-item .inline{justify-content:space-between}
+.ml-list li{display:block}
+.ml-grid{align-items:start}
+.pill.riesgo-bajo{background:#dcf2e8;color:#176348}
+.pill.riesgo-medio{background:#fff2da;color:#845711}
+.pill.riesgo-alto{background:#fbe9e7;color:#903930}
+.riesgo-nota{font-weight:700}
+.riesgo-nota.riesgo-bajo{color:#176348}
+.riesgo-nota.riesgo-medio{color:#845711}
+.riesgo-nota.riesgo-alto{color:#903930}
+meter::-webkit-meter-suboptimum-value{border-radius:5px;background:#d99a2b}
+meter::-webkit-meter-even-less-good-value{border-radius:5px;background:#c2493d}

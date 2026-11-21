@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VetSur.Web.Data;
 using VetSur.Web.Services;
+using VetSur.Web.Services.Aprendizaje;
 
 var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 {
@@ -31,7 +32,10 @@ builder.Services.AddScoped<AgendaService>();
 builder.Services.AddScoped<ClinicaService>();
 builder.Services.AddScoped<PanelService>();
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddSingleton<IRiesgoInasistencia, SinModeloDeRiesgo>();
+builder.Services.AddSingleton<ModelosClinicos>();
+builder.Services.AddSingleton<IRiesgoInasistencia, ModeloDeRiesgoML>();
+builder.Services.AddScoped<EntrenadorModelos>();
+builder.Services.AddHostedService<EntrenamientoInicial>();
 var baseData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VetSur", demo ? "Demo" : "Clinica", "Claves");
 Directory.CreateDirectory(baseData);
 var keys = builder.Services.AddDataProtection().PersistKeysToFileSystem(new DirectoryInfo(baseData)).SetApplicationName("VetSur");
