@@ -7,6 +7,7 @@ public sealed class VetSurDb(DbContextOptions<VetSurDb> options) : DbContext(opt
 {
     protected override void OnModelCreating(ModelBuilder m)
     {
+        m.HasDefaultSchema("dbo");
         m.Entity<Usuario>().ToTable("Usuario", t => t.HasCheckConstraint("CK_Usuario_Rol", "[Rol] BETWEEN 1 AND 3"));
         m.Entity<Propietario>().ToTable("Propietario");
         m.Entity<Especie>().ToTable("Especie");

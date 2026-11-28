@@ -1,7 +1,7 @@
 const {request}=require("playwright");
 const assert=require("node:assert/strict");
 const address=process.env.VETSUR_QA_URL || "http://127.0.0.1:5191";
-const paths=["/","/pacientes","/agenda","/historias/3","/vacunas","/reportes"];
+const paths=["/","/historias","/agenda","/historias/3","/vacunas","/reportes"];
 (async()=>{
     const clients=await Promise.all(Array.from({length:20},()=>request.newContext({baseURL:address})));
     try{

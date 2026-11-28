@@ -46,10 +46,14 @@ Recepción y administración mantienen propietarios, pacientes y agenda. Solo el
 
 ## SQL Server y configuración
 
+La Tabla 17 y la sección 5.6.5 del informe definen SQL Server. VetSur usa EF Core con el proveedor de SQL Server y conserva las ocho tablas en `dbo`: `Usuario`, `Propietario`, `Especie`, `Raza`, `Paciente`, `Cita`, `Atencion` y `Vacunacion`. La gestión de citas y los reportes consultan el mismo catálogo.
+
 - `ConnectionStrings__VetSur` reemplaza la conexión. Usa un catálogo exclusivo del proyecto con un usuario autorizado. La inicialización de demostración y de clínica deben usar catálogos distintos.
 - `VetSur__Demo=false` permite crear un catálogo sin datos de ejemplo ni credenciales de demostración. Para su primer arranque incluye `VetSur__ClaveInicial` como variable temporal del proceso. La cuenta inicial se llama `admin`.
 - La ejecución de demostración se vincula a la interfaz local. Para un despliegue de clínica configura HTTPS y el entorno de hospedaje antes de habilitar el acceso. No uses el catálogo de demostración con datos reales.
-- `docs/esquema.sql` contiene el DDL generado por EF Core. La aplicación crea el esquema vacío de forma automática. Para evolucionar un catálogo existente en el siguiente incremento, agrega migraciones de EF y prueba el respaldo y la restauración.
+- [esquema.sql](docs/esquema.sql) contiene el DDL generado por EF Core para un catálogo vacío. El arranque crea el esquema automáticamente si el usuario tiene permisos. Para ejecutar el DDL manualmente, crea primero un catálogo con intercalación `Latin1_General_100_CI_AI` para conservar la búsqueda sin tildes.
+- [actualizar-esquema.sql](docs/actualizar-esquema.sql) agrega `Paciente.FechaBajaUtc` a un catálogo de la primera entrega. Se puede ejecutar más de una vez y conserva los registros. Las bajas anteriores sin fecha histórica aparecen como «Sin fecha registrada». El arranque usa el mismo script cuando detecta un catálogo anterior. Si la cuenta que ejecuta VetSur no puede modificar el esquema, aplica el script con la cuenta de administración de la base antes de iniciar la aplicación.
+- `GET /salud` comprueba la conexión SQL y el esquema esperado. Devuelve HTTP 200 cuando están disponibles o HTTP 503 cuando falla la comprobación.
 - `docs/Respaldo-VetSur.ps1` ejecuta y verifica un respaldo SQL y conserva 30 días en el destino. Para un entorno de clínica, prográmalo usando la cuenta que tenga acceso a la instancia y concede al motor SQL permisos de escritura sobre el directorio elegido.
 
 ## Arquitectura y segunda entrega

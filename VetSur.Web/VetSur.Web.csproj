@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="8.0.34" />
     <EmbeddedResource Include="Assets/*" />
+    <EmbeddedResource Include="../docs/actualizar-esquema.sql" LogicalName="VetSur.ActualizarEsquema.sql" />
     <PackageReference Include="Microsoft.ML" Version="3.0.1" />
   </ItemGroup>
 </Project>

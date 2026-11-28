@@ -55,6 +55,9 @@ async function login(p, user, pass = password) {
         });
     }
     try {
+        const salud = await admin.request.get(baseURL + "/salud");
+        assert.equal(salud.status(), 200);
+        assert.deepEqual(await salud.json(), { estado: "disponible" });
         await open(a, "/");
         assert.match(a.url(), /acceso/i);
         await a.screenshot({ path:path.join(sample,"01-acceso.png"), caret:"initial" });
@@ -93,10 +96,12 @@ async function login(p, user, pass = password) {
         await expect(r.locator('[data-valmsg-for="NumeroDocumento"]'),/8 dígitos/);
         await r.locator("#NumeroDocumento").fill("00008278");
         await press(r,r.getByRole("button",{name:"Guardar propietario"}));
-        await expect(r.getByText("Propietario guardado."));
+        await expect(r.getByText("Propietario registrado.",{exact:false}));
         await open(r,"/propietarios?q=avAlos");
         await expect(r.getByText("María Ávalos QA"));
-        await r.getByRole("link",{name:"Editar",exact:true}).click();
+        await r.getByRole("link",{name:"María Ávalos QA",exact:true}).click();
+        const propietarioUrl = new URL(r.url()).pathname;
+        await r.getByRole("link",{name:"Editar propietario"}).click();
         await r.locator("#Celular").fill("900100101");
         await press(r,r.getByRole("button",{name:"Guardar propietario"}));
         await expect(r.getByText("900100101",{exact:true}));
@@ -107,9 +112,10 @@ async function login(p, user, pass = password) {
         assert.match(await dup.text(), /Ya existe un propietario/);
         console.log("CU-02 validación, consentimiento, unicidad, edición y búsqueda sin tilde");
 
-        await open(r,"/pacientes/formulario");
+        await open(r,propietarioUrl);
+        await r.getByRole("link",{name:"Registrar mascota"}).click();
         await r.locator("#Nombre").fill("Lúa QA");
-        await selectLabel(r,"#PropietarioId","María Ávalos QA");
+        assert.equal(await r.getByLabel("Propietario",{exact:true}).inputValue(),"María Ávalos QA");
         await selectLabel(r,"#EspecieId","Canino");
         const razas = await r.locator("#RazaId option").evaluateAll(os => os.filter(o => !o.hidden && o.value).map(o => o.textContent));
         assert.ok(razas.includes("Labrador") && !razas.includes("Siamés"));
@@ -117,12 +123,13 @@ async function login(p, user, pass = password) {
         await r.locator("#PesoKg").fill("12.25");
         await r.locator("#Microchip").fill("123456789012345");
         await r.locator("#Alergias").fill("Alerta ficticia QA");
-        await press(r,r.getByRole("button",{name:"Guardar paciente"}));
+        await press(r,r.getByRole("button",{name:"Guardar mascota"}));
+        await r.getByRole("row",{name:/Lúa QA/}).getByRole("link",{name:"Historia clínica"}).click();
         await expect(r.getByRole("heading",{name:"Lúa QA",exact:true}));
         const id = +new URL(r.url()).pathname.split("/").pop();
         const hc = await r.locator(".identity .pill.info").innerText();
         assert.match(hc,/^HC-\d{6}$/);
-        await open(r,"/pacientes?q=lua");
+        await open(r,"/historias?q=lua");
         await expect(r.getByText("Lúa QA",{exact:true}));
         console.log("CU-03 alta, catálogo de razas, código automático y búsqueda de paciente");
 
@@ -223,7 +230,7 @@ async function login(p, user, pass = password) {
         for(const group of ["Estado","Especie","Distrito","Veterinario"]){
             await open(a,"/reportes?desde="+iso(0)+"&hasta="+day+"&agrupar="+group);
             await expect(a.getByRole("heading",{name:"Reportes de gestión"}));
-            await expect(a.getByRole("columnheader",{name:"Citas",exact:true}));
+            await expect(a.getByRole("columnheader",{name:group,exact:true}).last());
             await expect(a.getByText("Total",{exact:true}));
         }
         await open(a,"/");

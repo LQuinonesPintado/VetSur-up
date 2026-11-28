@@ -2,9 +2,11 @@ using System.Diagnostics;
 using System.Globalization;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using VetSur.Web.Data;
 using VetSur.Web.Services;
 using VetSur.Web.Services.Aprendizaje;
@@ -25,6 +27,8 @@ var cons = builder.Configuration.GetConnectionString("VetSur") ??
         ? @"Server=(localdb)\MSSQLLocalDB;Database=VetSurDemo;Integrated Security=True;TrustServerCertificate=True"
         : throw new InvalidOperationException("Configure ConnectionStrings__VetSur para SQL Server."));
 builder.Services.AddDbContext<VetSurDb>(o => o.UseSqlServer(cons));
+builder.Services.AddScoped<EsquemaSqlServer>();
+builder.Services.AddHealthChecks().AddCheck<EsquemaSqlServer>("sql-server", timeout: TimeSpan.FromSeconds(3));
 builder.Services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 builder.Services.AddScoped<AccesoService>();
 builder.Services.AddScoped<RegistroService>();
@@ -69,7 +73,7 @@ var app = builder.Build();
 if (args.Contains("--schema-sql"))
 {
     using var scope = app.Services.CreateScope();
-    Console.WriteLine(scope.ServiceProvider.GetRequiredService<VetSurDb>().Database.GenerateCreateScript());
+    Console.Write(scope.ServiceProvider.GetRequiredService<EsquemaSqlServer>().GenerarScript());
     return;
 }
 app.UseExceptionHandler("/error");
@@ -95,6 +99,13 @@ app.Use(async (context, next) =>
         context.Response.Headers.CacheControl = "no-store";
     await next();
 });
+app.UseHealthChecks("/salud", new HealthCheckOptions
+{
+    ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new
+    {
+        estado = report.Status == HealthStatus.Healthy ? "disponible" : "no disponible"
+    })
+});
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -102,18 +113,12 @@ foreach (var (file, type) in new[] { ("app.css", "text/css; charset=utf-8"), ("a
     ("icons.woff2", "font/woff2") })
     app.MapGet("/assets/" + file, () => Results.Stream(
         typeof(Program).Assembly.GetManifestResourceStream("VetSur.Web.Assets." + file)!, type)).AllowAnonymous();
-app.MapGet("/salud", () => Results.Ok(new { estado = "disponible" })).AllowAnonymous();
 app.MapControllerRoute("default", "{controller=Panel}/{action=Index}/{id?}");
 
 try
 {
     using var scope = app.Services.CreateScope();
-    var db = scope.ServiceProvider.GetRequiredService<VetSurDb>();
-    // El inicializador usa un catálogo exclusivo de VetSur. El esquema de esta entrega se crea una vez.
-    await db.Database.EnsureCreatedAsync();
-    // Catálogos creados antes de registrar la fecha de baja de las mascotas.
-    await db.Database.ExecuteSqlRawAsync(
-        "IF COL_LENGTH('dbo.Paciente', 'FechaBajaUtc') IS NULL ALTER TABLE dbo.Paciente ADD FechaBajaUtc datetime2 NULL");
+    await scope.ServiceProvider.GetRequiredService<EsquemaSqlServer>().PrepararAsync();
     await Semilla.InicializarAsync(scope.ServiceProvider.GetRequiredService<IUnidadDeTrabajo>(),
         scope.ServiceProvider.GetRequiredService<TimeProvider>(), demo, builder.Configuration);
 }
