@@ -54,7 +54,13 @@ La Tabla 17 y la sección 5.6.5 del informe definen SQL Server. VetSur usa EF Co
 - [esquema.sql](docs/esquema.sql) contiene el DDL generado por EF Core para un catálogo vacío. El arranque crea el esquema automáticamente si el usuario tiene permisos. Para ejecutar el DDL manualmente, crea primero un catálogo con intercalación `Latin1_General_100_CI_AI` para conservar la búsqueda sin tildes.
 - [actualizar-esquema.sql](docs/actualizar-esquema.sql) agrega `Paciente.FechaBajaUtc` a un catálogo de la primera entrega. Se puede ejecutar más de una vez y conserva los registros. Las bajas anteriores sin fecha histórica aparecen como «Sin fecha registrada». El arranque usa el mismo script cuando detecta un catálogo anterior. Si la cuenta que ejecuta VetSur no puede modificar el esquema, aplica el script con la cuenta de administración de la base antes de iniciar la aplicación.
 - `GET /salud` comprueba la conexión SQL y el esquema esperado. Devuelve HTTP 200 cuando están disponibles o HTTP 503 cuando falla la comprobación.
-- `docs/Respaldo-VetSur.ps1` ejecuta y verifica un respaldo SQL y conserva 30 días en el destino. Para un entorno de clínica, prográmalo usando la cuenta que tenga acceso a la instancia y concede al motor SQL permisos de escritura sobre el directorio elegido.
+- `docs/Respaldo-VetSur.ps1` genera un respaldo completo con suma de verificación y conserva 30 días. El motor SQL escribe la copia en el destino indicado.
+
+### Respaldo diario en Windows
+
+Desde la raíz del repositorio, programa la copia de `VetSurDemo` mediante `.\docs\Programar-RespaldoVetSur.ps1`. Su configuración predeterminada usa LocalDB, las 19:00 en hora local de Windows y la sesión interactiva del propietario de LocalDB. El Programador de tareas ejecuta **VetSur - Respaldo diario** aunque el navegador o VetSur.exe estén cerrados. Con una sesión iniciada, Windows puede recuperar una ejecución omitida al volver a estar disponible.
+
+La carpeta `%LOCALAPPDATA%\VetSur\Respaldos` contiene los archivos `.bak` verificados y `respaldo.log` con el resultado de cada ejecución. En el Programador de tareas puedes usar **Ejecutar** para probarla de inmediato. Si se cambia a SQL Server en otro equipo, el destino de `BACKUP DATABASE` se interpreta en ese servidor y debe ser accesible a la cuenta del motor.
 
 ## Arquitectura y segunda entrega
 
@@ -67,3 +73,5 @@ Los pictogramas de la interfaz provienen de Bootstrap Icons. Su licencia MIT est
 ## Repetir la verificación integrada
 
 Consulta [la guía de verificación](verificacion/README.md) para ejecutar los diez casos en Chromium con datos ficticios y repetir la medición local de concurrencia.
+
+El Anexo D del informe contiene el protocolo y la ficha de observación para la prueba con personal de recepción.

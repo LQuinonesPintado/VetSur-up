@@ -1,6 +1,10 @@
 # Verificación de VetSur
 
-Hay 33 pruebas unitarias de reglas de dominio, habilitadas con `dotnet test VetSur.Tests` desde la raíz. Se requiere el runtime de ASP.NET Core 8 para el proceso de pruebas unitarias.
+Hay 69 pruebas unitarias, incluidas las de reglas de dominio, reportes y aprendizaje automático. Desde la raíz, ejecuta `dotnet test VetSur.Tests` con el runtime de ASP.NET Core 8 instalado.
+
+## Prueba de usabilidad con recepción
+
+El Anexo D del informe contiene el guion de capacitación de 30 minutos y la ficha de observación. La prueba usa una cuenta de recepción en un catálogo de demostración separado, por ejemplo `VetSurUsabilidad2022`. Tras iniciarlo por primera vez con VetSur, `usabilidad.sql` carga los tres propietarios ficticios del guion. Antes de cada sesión, el moderador asigna un turno futuro disponible con un veterinario.
 
 ## Pruebas de navegador
 
